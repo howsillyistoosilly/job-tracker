@@ -2,7 +2,7 @@
 
 A full-stack job application tracker built with React 19, TypeScript, Express 5, and PostgreSQL (`pg`, no ORM).
 
-**Live URL:** _Not yet deployed — deploy this repo on Render with a Neon PostgreSQL database using the instructions below and replace this line with your `https://<service>.onrender.com` URL._
+**Live URL:** https://job-tracker-jpxk.onrender.com
 
 ## Architecture Highlights
 
@@ -83,3 +83,23 @@ npm test
    - `NODE_ENV=production`
    - `DATABASE_URL=<your Neon PostgreSQL connection string>`
 4. On startup, `npm start` runs `runMigrations()` automatically before Express begins listening and serving `client/dist`.
+
+## Google Sheet Sync (GitHub Actions Cron)
+
+[`.github/workflows/sync-google-sheet.yml`](.github/workflows/sync-google-sheet.yml) runs hourly (`0 * * * *`) and manually via `workflow_dispatch` to sync rows from a Google Sheet into Neon PostgreSQL without overwriting status history (`status_events` rows are appended only when `status`, `next_follow_up`, or `notes` change).
+
+### Expected Sheet Columns
+
+Header matching is case-insensitive and flexible (`Company`, `Role`, `Source` / `Where You Found It`, `Applied Date` / `Date`, `Status` / `Stage`, `Next Follow-up`, `Notes`, and optional `External ID` / `ID`).
+
+### Repository Secrets
+
+`DATABASE_URL` is configured in GitHub repository secrets. Add:
+
+- `SYNC_USER_EMAIL`: email of the registered Job Tracker user who owns the synced rows (optional if only one user exists)
+- **Option 1 (Private Sheet via Service Account):**
+  - `GOOGLE_SHEET_ID`: spreadsheet ID from the sheet URL
+  - `GOOGLE_SERVICE_ACCOUNT_JSON`: service account JSON key (raw or base64); share the Google Sheet with the service account's `client_email`
+  - `GOOGLE_SHEET_RANGE` *(optional)*: defaults to `Sheet1!A:Z`
+- **Option 2 (Published CSV):**
+  - `GOOGLE_SHEET_CSV_URL`: published CSV export URL from Google Sheets
