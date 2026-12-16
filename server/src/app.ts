@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import cookieParser from 'cookie-parser';
 import express, { type Express } from 'express';
 import type pg from 'pg';
@@ -7,11 +10,30 @@ import { createApplicationsRouter } from './routes/applications.js';
 import { createAuthRouter } from './routes/auth.js';
 import { createFollowUpsRouter } from './routes/followUps.js';
 
-export interface CreateAppOptions {
-  pool: pg.Pool;
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+function resolveClientDistDir(): string | null {
+  const candidates = [
+    path.resolve(__dirname, '../client/dist'),
+    path.resolve(__dirname, '../../client/dist'),
+  ];
+  for (const candidate of candidates) {
+    if (fs.existsSync(path.join(candidate, 'index.html'))) {
+      return candidate;
+    }
+  }
+  return null;
 }
 
-export function createApp({ pool }: CreateAppOptions): Express {
+export interface CreateAppOptions {
+  pool: pg.Pool;
+  serveClient?: boolean;
+}
+
+export function createApp({
+  pool,
+  serveClient = process.env.NODE_ENV === 'production',
+}: CreateAppOptions): Express {
   const app = express();
   const requireAuth = createRequireAuth(pool);
 
@@ -29,6 +51,21 @@ export function createApp({ pool }: CreateAppOptions): Express {
   app.use('/api/follow-ups', requireAuth, createFollowUpsRouter(pool));
 
   app.use('/api', notFoundHandler);
+
+  if (serveClient) {
+    const clientDistDir = resolveClientDistDir();
+    if (clientDistDir) {
+      app.use(express.static(clientDistDir));
+      app.use((req, res, next) => {
+        if (req.method !== 'GET' || req.path.startsWith('/api')) {
+          next();
+          return;
+        }
+        res.sendFile(path.join(clientDistDir, 'index.html'));
+      });
+    }
+  }
+
   app.use(errorHandler);
 
   return app;
