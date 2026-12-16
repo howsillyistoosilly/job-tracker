@@ -22,10 +22,38 @@ function parsePath(pathname: string): Route {
   return { name: 'list' };
 }
 
+type ThemeMode = 'disco' | 'light';
+
+function readInitialTheme(): ThemeMode {
+  try {
+    const saved = window.localStorage.getItem('jt_theme');
+    if (saved === 'light' || saved === 'disco') {
+      return saved;
+    }
+  } catch {
+    // Ignore storage access issues in restricted contexts
+  }
+  return 'disco';
+}
+
 export function App() {
   const [user, setUser] = useState<PublicUser | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [route, setRoute] = useState<Route>(() => parsePath(window.location.pathname));
+  const [theme, setTheme] = useState<ThemeMode>(readInitialTheme);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      metaTheme.setAttribute('content', theme === 'disco' ? '#0c1015' : '#f6f7f9');
+    }
+    try {
+      window.localStorage.setItem('jt_theme', theme);
+    } catch {
+      // Ignore storage access issues
+    }
+  }, [theme]);
 
   useEffect(() => {
     let cancelled = false;
@@ -85,6 +113,16 @@ export function App() {
   if (!user) {
     return (
       <div className="app-shell">
+        <div className="auth-theme-toggle">
+          <button
+            type="button"
+            className="btn theme-toggle-btn"
+            onClick={() => setTheme((t) => (t === 'disco' ? 'light' : 'disco'))}
+            aria-label="Toggle color theme"
+          >
+            {theme === 'disco' ? 'Daylight' : 'Revachol'}
+          </button>
+        </div>
         <main className="main-content">
           <AuthPage
             onAuthenticated={(authenticatedUser) => {
@@ -127,6 +165,15 @@ export function App() {
           </div>
 
           <div className="user-bar">
+            <button
+              type="button"
+              className="btn theme-toggle-btn"
+              onClick={() => setTheme((t) => (t === 'disco' ? 'light' : 'disco'))}
+              aria-label="Toggle color theme"
+              title={theme === 'disco' ? 'Switch to Daylight mode' : 'Switch to Revachol dark mode'}
+            >
+              {theme === 'disco' ? 'Daylight' : 'Revachol'}
+            </button>
             <button type="button" className="btn" onClick={handleLogout}>
               Lock
             </button>
