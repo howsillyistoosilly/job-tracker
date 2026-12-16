@@ -9,3 +9,4 @@ client/dist/
 coverage/
 *.tsbuildinfo
 
+.neon
