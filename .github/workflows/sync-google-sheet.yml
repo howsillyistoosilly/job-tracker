@@ -1,0 +1,46 @@
+name: Sync Google Sheet to Neon Postgres
+
+on:
+  schedule:
+    - cron: '0 * * * *'
+  workflow_dispatch:
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      SYNC_USER_EMAIL: ${{ secrets.SYNC_USER_EMAIL }}
+      GOOGLE_SHEET_CSV_URL: ${{ secrets.GOOGLE_SHEET_CSV_URL }}
+      GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
+      GOOGLE_SHEET_RANGE: ${{ secrets.GOOGLE_SHEET_RANGE }}
+      GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+    steps:
+      - name: Check required secrets
+        id: check
+        run: |
+          if [ -z "$DATABASE_URL" ] || { [ -z "$GOOGLE_SHEET_CSV_URL" ] && { [ -z "$GOOGLE_SHEET_ID" ] || [ -z "$GOOGLE_SERVICE_ACCOUNT_JSON" ]; }; }; then
+            echo "Skipping sync: configure DATABASE_URL and either GOOGLE_SHEET_CSV_URL or GOOGLE_SHEET_ID + GOOGLE_SERVICE_ACCOUNT_JSON in repository secrets."
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout repository
+        if: steps.check.outputs.configured == 'true'
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        if: steps.check.outputs.configured == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        if: steps.check.outputs.configured == 'true'
+        run: npm ci
+
+      - name: Sync Google Sheet rows
+        if: steps.check.outputs.configured == 'true'
+        run: npx tsx server/src/syncSheet.ts
