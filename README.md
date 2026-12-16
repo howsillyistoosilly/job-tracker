@@ -2,7 +2,7 @@
 
 A full-stack job application tracker built with React 19, TypeScript, Express 5, and PostgreSQL (`pg`, no ORM).
 
-**Live URL:** https://job-tracker-jpxk.onrender.com
+**Live URL:** https://job-tracker-e5kz.onrender.com
 
 ## Architecture Highlights
 
