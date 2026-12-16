@@ -144,7 +144,8 @@ export function App() {
               className="brand"
               onClick={() => navigate('/')}
             >
-              Job Tracker
+              <img src="/rcm-cat.png" alt="" className="brand-avatar" />
+              <span>RCM Dossier</span>
             </button>
             <nav className="nav-links" aria-label="Primary">
               <button
@@ -152,7 +153,7 @@ export function App() {
                 className={`nav-btn ${route.name === 'list' ? 'active' : ''}`}
                 onClick={() => navigate('/')}
               >
-                Applications
+                Rituals
               </button>
               <button
                 type="button"

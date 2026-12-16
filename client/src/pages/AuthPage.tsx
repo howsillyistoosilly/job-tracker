@@ -45,10 +45,15 @@ export function AuthPage({ onAuthenticated }: AuthPageProps) {
     <div className="auth-wrap">
       <div className="card auth-card">
         <div className="auth-header">
-          <h1 className="page-title">Job Tracker</h1>
-          <p className="page-subtitle">
-            Enter your personal passcode to unlock your applications.
-          </p>
+          <div className="auth-brand-row">
+            <img src="/rcm-cat.png" alt="RCM Dossier" className="auth-avatar" />
+            <div>
+              <h1 className="page-title">RCM Dossier</h1>
+              <p className="page-subtitle">
+                Enter your personal passcode to unlock your case files.
+              </p>
+            </div>
+          </div>
         </div>
 
         <form onSubmit={handleSubmit} className="form-stack" noValidate>

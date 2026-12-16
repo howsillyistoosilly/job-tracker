@@ -177,15 +177,28 @@ textarea {
 }
 
 .brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
   font-family: 'Newsreader', Georgia, serif;
   font-weight: 700;
-  font-size: 1.22rem;
+  font-size: 1.18rem;
   letter-spacing: -0.01em;
   color: var(--text);
   cursor: pointer;
   background: none;
   border: none;
   padding: 0;
+  white-space: nowrap;
+}
+
+.brand-avatar {
+  width: 30px;
+  height: 30px;
+  border-radius: 5px;
+  object-fit: cover;
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
 }
 
 :root[data-theme='disco'] .brand {
@@ -821,7 +834,23 @@ textarea {
 }
 
 .auth-header {
-  margin-bottom: 1rem;
+  margin-bottom: 1.1rem;
+}
+
+.auth-brand-row {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+
+.auth-avatar {
+  width: 58px;
+  height: 58px;
+  border-radius: 6px;
+  object-fit: cover;
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+  flex-shrink: 0;
 }
 
 .auth-tabs {

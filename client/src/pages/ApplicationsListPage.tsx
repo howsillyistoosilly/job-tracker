@@ -76,7 +76,7 @@ export function ApplicationsListPage({
     <div>
       <div className="page-header">
         <div>
-          <h1 className="page-title">Applications</h1>
+          <h1 className="page-title">Humiliation Rituals</h1>
           <p className="page-subtitle">
             Every role you have applied to, filtered by its current stage.
           </p>
