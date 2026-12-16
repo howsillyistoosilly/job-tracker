@@ -128,3 +128,56 @@ export function validateStatusEventForm(values: {
 
   return errors;
 }
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export function validateRegisterForm(values: {
+  name: string;
+  email: string;
+  password: string;
+}): Record<string, string> {
+  const errors: Record<string, string> = {};
+
+  if (!values.name.trim()) {
+    errors.name = 'Name is required';
+  } else if (values.name.trim().length > 80) {
+    errors.name = 'Name must be 80 characters or fewer';
+  }
+
+  const email = values.email.trim().toLowerCase();
+  if (!email) {
+    errors.email = 'Email is required';
+  } else if (!EMAIL_PATTERN.test(email)) {
+    errors.email = 'Please enter a valid email address';
+  }
+
+  if (!values.password) {
+    errors.password = 'Password is required';
+  } else if (values.password.length < 8) {
+    errors.password = 'Password must be at least 8 characters';
+  } else if (values.password.length > 128) {
+    errors.password = 'Password must be 128 characters or fewer';
+  }
+
+  return errors;
+}
+
+export function validateLoginForm(values: {
+  email: string;
+  password: string;
+}): Record<string, string> {
+  const errors: Record<string, string> = {};
+
+  const email = values.email.trim().toLowerCase();
+  if (!email) {
+    errors.email = 'Email is required';
+  } else if (!EMAIL_PATTERN.test(email)) {
+    errors.email = 'Please enter a valid email address';
+  }
+
+  if (!values.password) {
+    errors.password = 'Password is required';
+  }
+
+  return errors;
+}

@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
+import { fetchCurrentUser, logoutUser } from './api';
 import { ApplicationDetailPage } from './pages/ApplicationDetailPage';
 import { ApplicationsListPage } from './pages/ApplicationsListPage';
+import { AuthPage } from './pages/AuthPage';
+import type { PublicUser } from './types';
 
 type Route =
   | { name: 'list' }
@@ -15,7 +18,33 @@ function parsePath(pathname: string): Route {
 }
 
 export function App() {
+  const [user, setUser] = useState<PublicUser | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
   const [route, setRoute] = useState<Route>(() => parsePath(window.location.pathname));
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchCurrentUser()
+      .then((res) => {
+        if (!cancelled) {
+          setUser(res.user);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setUser(null);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setAuthLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     const onPopState = () => {
@@ -31,6 +60,36 @@ export function App() {
       setRoute(parsePath(path));
     }
   };
+
+  async function handleLogout() {
+    await logoutUser();
+    setUser(null);
+    navigate('/');
+  }
+
+  if (authLoading) {
+    return (
+      <div className="app-shell">
+        <main className="main-content">
+          <div className="card empty-state">Checking session...</div>
+        </main>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div className="app-shell">
+        <main className="main-content">
+          <AuthPage
+            onAuthenticated={(authenticatedUser) => {
+              setUser(authenticatedUser);
+            }}
+          />
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className="app-shell">
@@ -53,6 +112,13 @@ export function App() {
                 Applications
               </button>
             </nav>
+          </div>
+
+          <div className="user-bar">
+            <span className="user-name">{user.name}</span>
+            <button type="button" className="btn" onClick={handleLogout}>
+              Sign out
+            </button>
           </div>
         </div>
       </header>

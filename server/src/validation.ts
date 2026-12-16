@@ -35,6 +35,17 @@ export interface UpdateApplicationInput {
   notes?: string;
 }
 
+export interface RegisterInput {
+  name: string;
+  email: string;
+  password: string;
+}
+
+export interface LoginInput {
+  email: string;
+  password: string;
+}
+
 const STATUS_SET = new Set<string>(APPLICATION_STATUSES);
 
 export function isValidStatus(value: unknown): value is ApplicationStatus {
@@ -351,4 +362,80 @@ export function validateUpdateApplicationInput(
   }
 
   return result;
+}
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export function validateRegisterInput(body: unknown): RegisterInput {
+  if (typeof body !== 'object' || body === null) {
+    throw new AppError(400, 'VALIDATION_ERROR', 'Request body must be a JSON object');
+  }
+
+  const record = body as Record<string, unknown>;
+  const fields: Record<string, string> = {};
+
+  const name = validateRequiredText(record.name, 'name', 'Name', 80, fields);
+
+  let email = '';
+  if (typeof record.email !== 'string' || record.email.trim().length === 0) {
+    fields.email = 'Email is required';
+  } else {
+    const normalized = record.email.trim().toLowerCase();
+    if (normalized.length > 254 || !EMAIL_PATTERN.test(normalized)) {
+      fields.email = 'Please enter a valid email address';
+    } else {
+      email = normalized;
+    }
+  }
+
+  let password = '';
+  if (typeof record.password !== 'string' || record.password.length === 0) {
+    fields.password = 'Password is required';
+  } else if (record.password.length < 8) {
+    fields.password = 'Password must be at least 8 characters';
+  } else if (record.password.length > 128) {
+    fields.password = 'Password must be 128 characters or fewer';
+  } else {
+    password = record.password;
+  }
+
+  if (Object.keys(fields).length > 0) {
+    throw new AppError(400, 'VALIDATION_ERROR', 'Validation failed', fields);
+  }
+
+  return { name, email, password };
+}
+
+export function validateLoginInput(body: unknown): LoginInput {
+  if (typeof body !== 'object' || body === null) {
+    throw new AppError(400, 'VALIDATION_ERROR', 'Request body must be a JSON object');
+  }
+
+  const record = body as Record<string, unknown>;
+  const fields: Record<string, string> = {};
+
+  let email = '';
+  if (typeof record.email !== 'string' || record.email.trim().length === 0) {
+    fields.email = 'Email is required';
+  } else {
+    const normalized = record.email.trim().toLowerCase();
+    if (!EMAIL_PATTERN.test(normalized)) {
+      fields.email = 'Please enter a valid email address';
+    } else {
+      email = normalized;
+    }
+  }
+
+  let password = '';
+  if (typeof record.password !== 'string' || record.password.length === 0) {
+    fields.password = 'Password is required';
+  } else {
+    password = record.password;
+  }
+
+  if (Object.keys(fields).length > 0) {
+    throw new AppError(400, 'VALIDATION_ERROR', 'Validation failed', fields);
+  }
+
+  return { email, password };
 }

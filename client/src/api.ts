@@ -3,6 +3,7 @@ import type {
   ApplicationDetail,
   ApplicationsListResponse,
   ApplicationStatus,
+  PublicUser,
 } from './types';
 
 export class ApiClientError extends Error {
@@ -147,5 +148,40 @@ export function appendStatusEvent(
 export function deleteApplication(id: number): Promise<void> {
   return request<void>(`/api/applications/${id}`, {
     method: 'DELETE',
+  });
+}
+
+export interface AuthResponse {
+  user: PublicUser;
+}
+
+export function fetchCurrentUser(): Promise<AuthResponse> {
+  return request<AuthResponse>('/api/auth/me');
+}
+
+export function registerUser(payload: {
+  name: string;
+  email: string;
+  password: string;
+}): Promise<AuthResponse> {
+  return request<AuthResponse>('/api/auth/register', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function loginUser(payload: {
+  email: string;
+  password: string;
+}): Promise<AuthResponse> {
+  return request<AuthResponse>('/api/auth/login', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function logoutUser(): Promise<void> {
+  return request<void>('/api/auth/logout', {
+    method: 'POST',
   });
 }
