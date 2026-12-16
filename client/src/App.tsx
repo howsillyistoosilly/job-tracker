@@ -3,13 +3,18 @@ import { fetchCurrentUser, logoutUser } from './api';
 import { ApplicationDetailPage } from './pages/ApplicationDetailPage';
 import { ApplicationsListPage } from './pages/ApplicationsListPage';
 import { AuthPage } from './pages/AuthPage';
+import { FollowUpsPage } from './pages/FollowUpsPage';
 import type { PublicUser } from './types';
 
 type Route =
   | { name: 'list' }
+  | { name: 'follow-ups' }
   | { name: 'detail'; id: number };
 
 function parsePath(pathname: string): Route {
+  if (pathname === '/follow-ups') {
+    return { name: 'follow-ups' };
+  }
   const detailMatch = /^\/applications\/(\d+)$/.exec(pathname);
   if (detailMatch) {
     return { name: 'detail', id: Number.parseInt(detailMatch[1], 10) };
@@ -111,6 +116,13 @@ export function App() {
               >
                 Applications
               </button>
+              <button
+                type="button"
+                className={`nav-btn ${route.name === 'follow-ups' ? 'active' : ''}`}
+                onClick={() => navigate('/follow-ups')}
+              >
+                Follow-ups
+              </button>
             </nav>
           </div>
 
@@ -124,11 +136,17 @@ export function App() {
       </header>
 
       <main className="main-content">
-        {route.name === 'list' ? (
+        {route.name === 'list' && (
           <ApplicationsListPage
             onSelectApplication={(id) => navigate(`/applications/${id}`)}
           />
-        ) : (
+        )}
+        {route.name === 'follow-ups' && (
+          <FollowUpsPage
+            onSelectApplication={(id) => navigate(`/applications/${id}`)}
+          />
+        )}
+        {route.name === 'detail' && (
           <ApplicationDetailPage
             applicationId={route.id}
             onBack={() => navigate('/')}

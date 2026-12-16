@@ -3,6 +3,7 @@ import type {
   ApplicationDetail,
   ApplicationsListResponse,
   ApplicationStatus,
+  FollowUpsResponse,
   PublicUser,
 } from './types';
 
@@ -184,4 +185,9 @@ export function logoutUser(): Promise<void> {
   return request<void>('/api/auth/logout', {
     method: 'POST',
   });
+}
+
+export function fetchFollowUps(asOf?: string): Promise<FollowUpsResponse> {
+  const query = asOf ? `?asOf=${encodeURIComponent(asOf)}` : '';
+  return request<FollowUpsResponse>(`/api/follow-ups${query}`);
 }

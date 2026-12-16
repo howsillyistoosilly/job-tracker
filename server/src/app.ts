@@ -5,6 +5,7 @@ import { errorHandler, notFoundHandler } from './errors.js';
 import { createRequireAuth } from './middleware/requireAuth.js';
 import { createApplicationsRouter } from './routes/applications.js';
 import { createAuthRouter } from './routes/auth.js';
+import { createFollowUpsRouter } from './routes/followUps.js';
 
 export interface CreateAppOptions {
   pool: pg.Pool;
@@ -25,6 +26,7 @@ export function createApp({ pool }: CreateAppOptions): Express {
 
   app.use('/api/auth', createAuthRouter(pool));
   app.use('/api/applications', requireAuth, createApplicationsRouter(pool));
+  app.use('/api/follow-ups', requireAuth, createFollowUpsRouter(pool));
 
   app.use('/api', notFoundHandler);
   app.use(errorHandler);

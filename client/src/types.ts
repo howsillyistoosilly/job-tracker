@@ -70,6 +70,17 @@ export interface ApplicationsListResponse {
   pagination: PaginationMeta;
 }
 
+export interface FollowUpItem extends ApplicationSummary {
+  urgency: 'overdue' | 'due_today';
+  daysOverdue: number;
+}
+
+export interface FollowUpsResponse {
+  items: FollowUpItem[];
+  overdueCount: number;
+  dueTodayCount: number;
+}
+
 export interface ApiErrorPayload {
   error: {
     code: string;
