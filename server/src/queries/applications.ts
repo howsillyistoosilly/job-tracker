@@ -7,7 +7,12 @@ import type {
   StatusCounts,
   StatusEvent,
 } from '../types.js';
-import type { ListApplicationsFilters } from '../validation.js';
+import type {
+  AppendStatusEventInput,
+  CreateApplicationInput,
+  ListApplicationsFilters,
+  UpdateApplicationInput,
+} from '../validation.js';
 
 interface SummaryRow {
   id: number;
@@ -280,4 +285,211 @@ export async function getApplicationDetailForUser(
     ...mapSummaryRow(row),
     events: eventsResult.rows.map(mapEventRow),
   };
+}
+
+export async function createApplicationForUser(
+  pool: pg.Pool,
+  userId: number,
+  input: CreateApplicationInput,
+): Promise<ApplicationDetail> {
+  const client = await pool.connect();
+  let applicationId: number;
+
+  try {
+    await client.query('BEGIN');
+    const appResult = await client.query<{ id: number }>(
+      `
+      INSERT INTO applications (user_id, company, role, source, applied_date)
+      VALUES ($1, $2, $3, $4, $5)
+      RETURNING id
+      `,
+      [userId, input.company, input.role, input.source, input.appliedDate],
+    );
+    applicationId = appResult.rows[0].id;
+
+    await client.query(
+      `
+      INSERT INTO status_events (application_id, status, next_follow_up, notes)
+      VALUES ($1, $2, $3, $4)
+      `,
+      [applicationId, input.status, input.nextFollowUp, input.notes],
+    );
+
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+
+  const detail = await getApplicationDetailForUser(pool, userId, applicationId);
+  if (!detail) {
+    throw new Error('Created application could not be reloaded');
+  }
+  return detail;
+}
+
+export async function appendStatusEventForUser(
+  pool: pg.Pool,
+  userId: number,
+  applicationId: number,
+  input: AppendStatusEventInput,
+): Promise<ApplicationDetail | null> {
+  const client = await pool.connect();
+
+  try {
+    await client.query('BEGIN');
+
+    const owned = await client.query<{ id: number }>(
+      'SELECT id FROM applications WHERE id = $1 AND user_id = $2 FOR UPDATE',
+      [applicationId, userId],
+    );
+    if (!owned.rows[0]) {
+      await client.query('ROLLBACK');
+      return null;
+    }
+
+    if (input.occurredAt) {
+      await client.query(
+        `
+        INSERT INTO status_events (application_id, status, next_follow_up, notes, occurred_at)
+        VALUES ($1, $2, $3, $4, $5)
+        `,
+        [applicationId, input.status, input.nextFollowUp, input.notes, input.occurredAt],
+      );
+    } else {
+      await client.query(
+        `
+        INSERT INTO status_events (application_id, status, next_follow_up, notes)
+        VALUES ($1, $2, $3, $4)
+        `,
+        [applicationId, input.status, input.nextFollowUp, input.notes],
+      );
+    }
+
+    await client.query(
+      'UPDATE applications SET updated_at = NOW() WHERE id = $1 AND user_id = $2',
+      [applicationId, userId],
+    );
+
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+
+  return getApplicationDetailForUser(pool, userId, applicationId);
+}
+
+export async function updateApplicationForUser(
+  pool: pg.Pool,
+  userId: number,
+  applicationId: number,
+  input: UpdateApplicationInput,
+): Promise<ApplicationDetail | null> {
+  const client = await pool.connect();
+
+  try {
+    await client.query('BEGIN');
+
+    const owned = await client.query<{ id: number }>(
+      'SELECT id FROM applications WHERE id = $1 AND user_id = $2 FOR UPDATE',
+      [applicationId, userId],
+    );
+    if (!owned.rows[0]) {
+      await client.query('ROLLBACK');
+      return null;
+    }
+
+    const setClauses: string[] = ['updated_at = NOW()'];
+    const params: unknown[] = [];
+
+    if (input.company !== undefined) {
+      params.push(input.company);
+      setClauses.push(`company = $${params.length}`);
+    }
+    if (input.role !== undefined) {
+      params.push(input.role);
+      setClauses.push(`role = $${params.length}`);
+    }
+    if (input.source !== undefined) {
+      params.push(input.source);
+      setClauses.push(`source = $${params.length}`);
+    }
+    if (input.appliedDate !== undefined) {
+      params.push(input.appliedDate);
+      setClauses.push(`applied_date = $${params.length}`);
+    }
+
+    params.push(applicationId, userId);
+    await client.query(
+      `
+      UPDATE applications
+      SET ${setClauses.join(', ')}
+      WHERE id = $${params.length - 1} AND user_id = $${params.length}
+      `,
+      params,
+    );
+
+    const hasEventUpdate =
+      input.status !== undefined ||
+      input.nextFollowUp !== undefined ||
+      input.notes !== undefined;
+
+    if (hasEventUpdate) {
+      const latest = await client.query<{
+        status: ApplicationStatus;
+        next_follow_up: string | null;
+        notes: string;
+      }>(
+        `
+        SELECT status, next_follow_up, notes
+        FROM status_events
+        WHERE application_id = $1
+        ORDER BY occurred_at DESC, id DESC
+        LIMIT 1
+        `,
+        [applicationId],
+      );
+      const current = latest.rows[0];
+      const nextStatus = input.status ?? current.status;
+      const nextFollowUp =
+        input.nextFollowUp !== undefined
+          ? input.nextFollowUp
+          : current.next_follow_up;
+      const nextNotes = input.notes !== undefined ? input.notes : '';
+
+      await client.query(
+        `
+        INSERT INTO status_events (application_id, status, next_follow_up, notes)
+        VALUES ($1, $2, $3, $4)
+        `,
+        [applicationId, nextStatus, nextFollowUp, nextNotes],
+      );
+    }
+
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+
+  return getApplicationDetailForUser(pool, userId, applicationId);
+}
+
+export async function deleteApplicationForUser(
+  pool: pg.Pool,
+  userId: number,
+  applicationId: number,
+): Promise<boolean> {
+  const result = await pool.query(
+    'DELETE FROM applications WHERE id = $1 AND user_id = $2',
+    [applicationId, userId],
+  );
+  return (result.rowCount ?? 0) > 0;
 }

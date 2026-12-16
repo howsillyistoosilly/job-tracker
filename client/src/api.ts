@@ -91,3 +91,61 @@ export function fetchApplications(
 export function fetchApplicationDetail(id: number): Promise<ApplicationDetail> {
   return request<ApplicationDetail>(`/api/applications/${id}`);
 }
+
+export interface CreateApplicationPayload {
+  company: string;
+  role: string;
+  source: string;
+  appliedDate: string;
+  status: ApplicationStatus;
+  nextFollowUp: string | null;
+  notes: string;
+}
+
+export function createApplication(
+  payload: CreateApplicationPayload,
+): Promise<ApplicationDetail> {
+  return request<ApplicationDetail>('/api/applications', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export interface UpdateApplicationPayload {
+  company?: string;
+  role?: string;
+  source?: string;
+  appliedDate?: string;
+}
+
+export function updateApplication(
+  id: number,
+  payload: UpdateApplicationPayload,
+): Promise<ApplicationDetail> {
+  return request<ApplicationDetail>(`/api/applications/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
+}
+
+export interface AppendStatusEventPayload {
+  status: ApplicationStatus;
+  nextFollowUp: string | null;
+  notes: string;
+}
+
+export function appendStatusEvent(
+  id: number,
+  payload: AppendStatusEventPayload,
+): Promise<ApplicationDetail> {
+  return request<ApplicationDetail>(`/api/applications/${id}/events`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function deleteApplication(id: number): Promise<void> {
+  return request<void>(`/api/applications/${id}`, {
+    method: 'DELETE',
+  });
+}

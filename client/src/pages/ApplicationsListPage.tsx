@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ApiClientError, fetchApplications } from '../api';
+import { NewApplicationModal } from '../components/NewApplicationModal';
 import { StatusBadge } from '../components/StatusBadge';
 import {
   APPLICATION_STATUSES,
@@ -19,6 +20,8 @@ export function ApplicationsListPage({
   const [searchInput, setSearchInput] = useState('');
   const [appliedSearch, setAppliedSearch] = useState('');
   const [page, setPage] = useState(1);
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [showNewModal, setShowNewModal] = useState(false);
   const [data, setData] = useState<ApplicationsListResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -65,7 +68,7 @@ export function ApplicationsListPage({
     return () => {
       cancelled = true;
     };
-  }, [statusFilter, appliedSearch, page]);
+  }, [statusFilter, appliedSearch, page, refreshKey]);
 
   const counts = data?.counts;
 
@@ -78,6 +81,13 @@ export function ApplicationsListPage({
             Every role you have applied to, filtered by its current stage.
           </p>
         </div>
+        <button
+          type="button"
+          className="btn btn-primary"
+          onClick={() => setShowNewModal(true)}
+        >
+          + New Application
+        </button>
       </div>
 
       <div className="stage-tabs" role="tablist" aria-label="Filter by stage">
@@ -199,6 +209,17 @@ export function ApplicationsListPage({
           </>
         )}
       </div>
+
+      {showNewModal && (
+        <NewApplicationModal
+          onClose={() => setShowNewModal(false)}
+          onCreated={() => {
+            setShowNewModal(false);
+            setPage(1);
+            setRefreshKey((k) => k + 1);
+          }}
+        />
+      )}
     </div>
   );
 }

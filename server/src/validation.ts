@@ -8,10 +8,114 @@ export interface ListApplicationsFilters {
   limit: number;
 }
 
+export interface CreateApplicationInput {
+  company: string;
+  role: string;
+  source: string;
+  appliedDate: string;
+  status: ApplicationStatus;
+  nextFollowUp: string | null;
+  notes: string;
+}
+
+export interface AppendStatusEventInput {
+  status: ApplicationStatus;
+  nextFollowUp: string | null;
+  notes: string;
+  occurredAt?: string;
+}
+
+export interface UpdateApplicationInput {
+  company?: string;
+  role?: string;
+  source?: string;
+  appliedDate?: string;
+  status?: ApplicationStatus;
+  nextFollowUp?: string | null;
+  notes?: string;
+}
+
 const STATUS_SET = new Set<string>(APPLICATION_STATUSES);
 
 export function isValidStatus(value: unknown): value is ApplicationStatus {
   return typeof value === 'string' && STATUS_SET.has(value);
+}
+
+export function isValidIsoDate(value: unknown): value is string {
+  if (typeof value !== 'string') {
+    return false;
+  }
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim());
+  if (!match) {
+    return false;
+  }
+  const year = Number.parseInt(match[1], 10);
+  const month = Number.parseInt(match[2], 10);
+  const day = Number.parseInt(match[3], 10);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return (
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day
+  );
+}
+
+function validateRequiredText(
+  value: unknown,
+  field: string,
+  label: string,
+  maxLength: number,
+  fields: Record<string, string>,
+): string {
+  if (typeof value !== 'string') {
+    fields[field] = `${label} is required`;
+    return '';
+  }
+  const trimmed = value.trim();
+  if (trimmed.length === 0) {
+    fields[field] = `${label} is required`;
+    return '';
+  }
+  if (trimmed.length > maxLength) {
+    fields[field] = `${label} must be ${maxLength} characters or fewer`;
+    return '';
+  }
+  return trimmed;
+}
+
+function validateOptionalDate(
+  value: unknown,
+  field: string,
+  label: string,
+  fields: Record<string, string>,
+): string | null {
+  if (value === undefined || value === null || value === '') {
+    return null;
+  }
+  if (!isValidIsoDate(value)) {
+    fields[field] = `${label} must be a valid YYYY-MM-DD date`;
+    return null;
+  }
+  return value.trim();
+}
+
+function validateNotes(
+  value: unknown,
+  fields: Record<string, string>,
+): string {
+  if (value === undefined || value === null) {
+    return '';
+  }
+  if (typeof value !== 'string') {
+    fields.notes = 'Notes must be text';
+    return '';
+  }
+  const trimmed = value.trim();
+  if (trimmed.length > 4000) {
+    fields.notes = 'Notes must be 4000 characters or fewer';
+    return '';
+  }
+  return trimmed;
 }
 
 export function parsePositiveInt(value: unknown, fieldName: string): number {
@@ -85,4 +189,166 @@ export function parseListApplicationsQuery(
   }
 
   return { status, search, page, limit };
+}
+
+export function validateCreateApplicationInput(
+  body: unknown,
+): CreateApplicationInput {
+  if (typeof body !== 'object' || body === null) {
+    throw new AppError(400, 'VALIDATION_ERROR', 'Request body must be a JSON object');
+  }
+
+  const record = body as Record<string, unknown>;
+  const fields: Record<string, string> = {};
+
+  const company = validateRequiredText(record.company, 'company', 'Company', 120, fields);
+  const role = validateRequiredText(record.role, 'role', 'Role', 120, fields);
+  const source = validateRequiredText(record.source, 'source', 'Source', 80, fields);
+
+  let appliedDate = '';
+  if (!isValidIsoDate(record.appliedDate)) {
+    fields.appliedDate = 'Applied date must be a valid YYYY-MM-DD date';
+  } else {
+    appliedDate = record.appliedDate.trim();
+  }
+
+  let status: ApplicationStatus = 'applied';
+  if (record.status !== undefined && record.status !== '') {
+    if (!isValidStatus(record.status)) {
+      fields.status = `Status must be one of: ${APPLICATION_STATUSES.join(', ')}`;
+    } else {
+      status = record.status;
+    }
+  }
+
+  const nextFollowUp = validateOptionalDate(
+    record.nextFollowUp,
+    'nextFollowUp',
+    'Next follow-up',
+    fields,
+  );
+  const notes = validateNotes(record.notes, fields);
+
+  if (Object.keys(fields).length > 0) {
+    throw new AppError(400, 'VALIDATION_ERROR', 'Validation failed', fields);
+  }
+
+  return {
+    company,
+    role,
+    source,
+    appliedDate,
+    status,
+    nextFollowUp,
+    notes,
+  };
+}
+
+export function validateAppendStatusEventInput(
+  body: unknown,
+): AppendStatusEventInput {
+  if (typeof body !== 'object' || body === null) {
+    throw new AppError(400, 'VALIDATION_ERROR', 'Request body must be a JSON object');
+  }
+
+  const record = body as Record<string, unknown>;
+  const fields: Record<string, string> = {};
+
+  if (!isValidStatus(record.status)) {
+    fields.status = `Status must be one of: ${APPLICATION_STATUSES.join(', ')}`;
+  }
+
+  const nextFollowUp = validateOptionalDate(
+    record.nextFollowUp,
+    'nextFollowUp',
+    'Next follow-up',
+    fields,
+  );
+  const notes = validateNotes(record.notes, fields);
+
+  let occurredAt: string | undefined;
+  if (record.occurredAt !== undefined && record.occurredAt !== null && record.occurredAt !== '') {
+    if (typeof record.occurredAt !== 'string' || Number.isNaN(Date.parse(record.occurredAt))) {
+      fields.occurredAt = 'Occurred at must be a valid ISO timestamp';
+    } else {
+      occurredAt = new Date(record.occurredAt).toISOString();
+    }
+  }
+
+  if (Object.keys(fields).length > 0) {
+    throw new AppError(400, 'VALIDATION_ERROR', 'Validation failed', fields);
+  }
+
+  return {
+    status: record.status as ApplicationStatus,
+    nextFollowUp,
+    notes,
+    occurredAt,
+  };
+}
+
+export function validateUpdateApplicationInput(
+  body: unknown,
+): UpdateApplicationInput {
+  if (typeof body !== 'object' || body === null) {
+    throw new AppError(400, 'VALIDATION_ERROR', 'Request body must be a JSON object');
+  }
+
+  const record = body as Record<string, unknown>;
+  const fields: Record<string, string> = {};
+  const result: UpdateApplicationInput = {};
+
+  if ('company' in record) {
+    result.company = validateRequiredText(record.company, 'company', 'Company', 120, fields);
+  }
+  if ('role' in record) {
+    result.role = validateRequiredText(record.role, 'role', 'Role', 120, fields);
+  }
+  if ('source' in record) {
+    result.source = validateRequiredText(record.source, 'source', 'Source', 80, fields);
+  }
+  if ('appliedDate' in record) {
+    if (!isValidIsoDate(record.appliedDate)) {
+      fields.appliedDate = 'Applied date must be a valid YYYY-MM-DD date';
+    } else {
+      result.appliedDate = record.appliedDate.trim();
+    }
+  }
+  if ('status' in record) {
+    if (!isValidStatus(record.status)) {
+      fields.status = `Status must be one of: ${APPLICATION_STATUSES.join(', ')}`;
+    } else {
+      result.status = record.status;
+    }
+  }
+  if ('nextFollowUp' in record) {
+    result.nextFollowUp = validateOptionalDate(
+      record.nextFollowUp,
+      'nextFollowUp',
+      'Next follow-up',
+      fields,
+    );
+  }
+  if ('notes' in record) {
+    result.notes = validateNotes(record.notes, fields);
+  }
+
+  if (
+    Object.keys(fields).length === 0 &&
+    result.company === undefined &&
+    result.role === undefined &&
+    result.source === undefined &&
+    result.appliedDate === undefined &&
+    result.status === undefined &&
+    result.nextFollowUp === undefined &&
+    result.notes === undefined
+  ) {
+    throw new AppError(400, 'VALIDATION_ERROR', 'At least one field must be provided');
+  }
+
+  if (Object.keys(fields).length > 0) {
+    throw new AppError(400, 'VALIDATION_ERROR', 'Validation failed', fields);
+  }
+
+  return result;
 }
