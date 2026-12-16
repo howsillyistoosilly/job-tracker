@@ -11,3 +11,5 @@ services:
         value: production
       - key: DATABASE_URL
         sync: false
+      - key: APP_PASSCODE
+        sync: false

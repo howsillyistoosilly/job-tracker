@@ -54,6 +54,10 @@ export interface LoginInput {
   password: string;
 }
 
+export interface PasscodeInput {
+  passcode: string;
+}
+
 const STATUS_SET = new Set<string>(APPLICATION_STATUSES);
 
 export function isValidStatus(value: unknown): value is ApplicationStatus {
@@ -537,4 +541,26 @@ export function validateLoginInput(body: unknown): LoginInput {
   }
 
   return { email, password };
+}
+
+export function validatePasscodeInput(body: unknown): PasscodeInput {
+  if (typeof body !== 'object' || body === null) {
+    throw new AppError(400, 'VALIDATION_ERROR', 'Request body must be a JSON object');
+  }
+
+  const record = body as Record<string, unknown>;
+  if (typeof record.passcode !== 'string' || record.passcode.trim().length === 0) {
+    throw new AppError(400, 'VALIDATION_ERROR', 'Passcode is required', {
+      passcode: 'Passcode is required',
+    });
+  }
+
+  const trimmed = record.passcode.trim();
+  if (trimmed.length > 128) {
+    throw new AppError(400, 'VALIDATION_ERROR', 'Passcode is too long', {
+      passcode: 'Passcode must be 128 characters or fewer',
+    });
+  }
+
+  return { passcode: trimmed };
 }

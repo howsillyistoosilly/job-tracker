@@ -5,7 +5,7 @@ import type pg from 'pg';
 import type { PublicUser } from './types.js';
 
 export const SESSION_COOKIE_NAME = 'jt_session';
-const SESSION_TTL_MS = 14 * 24 * 60 * 60 * 1000;
+const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 function getBcryptRounds(): number {
   return process.env.NODE_ENV === 'test' ? 4 : 10;
@@ -22,6 +22,12 @@ export async function verifyPassword(
   return bcrypt.compare(password, passwordHash);
 }
 
+export function verifyPasscode(candidate: string, expected: string): boolean {
+  const candidateDigest = crypto.createHash('sha256').update(candidate).digest();
+  const expectedDigest = crypto.createHash('sha256').update(expected).digest();
+  return crypto.timingSafeEqual(candidateDigest, expectedDigest);
+}
+
 export function hashSessionToken(rawToken: string): string {
   return crypto.createHash('sha256').update(rawToken).digest('hex');
 }
@@ -34,6 +40,33 @@ export function getSessionCookieOptions(): CookieOptions {
     path: '/',
     maxAge: SESSION_TTL_MS,
   };
+}
+
+export async function ensureOwnerUser(pool: pg.Pool): Promise<PublicUser> {
+  const existing = await pool.query<Omit<UserRow, 'password_hash'>>(
+    `
+    SELECT id, email, name, created_at
+    FROM users
+    ORDER BY id ASC
+    LIMIT 1
+    `,
+  );
+  if (existing.rows[0]) {
+    return toPublicUser(existing.rows[0]);
+  }
+
+  const randomSecret = crypto.randomBytes(32).toString('hex');
+  const passwordHash = await hashPassword(randomSecret);
+  const inserted = await pool.query<Omit<UserRow, 'password_hash'>>(
+    `
+    INSERT INTO users (email, name, password_hash)
+    VALUES ('owner@jobtracker.local', 'Owner', $1)
+    ON CONFLICT (email) DO UPDATE SET name = EXCLUDED.name
+    RETURNING id, email, name, created_at
+    `,
+    [passwordHash],
+  );
+  return toPublicUser(inserted.rows[0]);
 }
 
 export async function createSession(

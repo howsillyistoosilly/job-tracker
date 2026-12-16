@@ -28,11 +28,13 @@ function resolveClientDistDir(): string | null {
 export interface CreateAppOptions {
   pool: pg.Pool;
   serveClient?: boolean;
+  passcode?: string;
 }
 
 export function createApp({
   pool,
   serveClient = process.env.NODE_ENV === 'production',
+  passcode,
 }: CreateAppOptions): Express {
   const app = express();
   const requireAuth = createRequireAuth(pool);
@@ -46,7 +48,7 @@ export function createApp({
     res.json({ status: 'ok' });
   });
 
-  app.use('/api/auth', createAuthRouter(pool));
+  app.use('/api/auth', createAuthRouter(pool, passcode));
   app.use('/api/applications', requireAuth, createApplicationsRouter(pool));
   app.use('/api/follow-ups', requireAuth, createFollowUpsRouter(pool));
 

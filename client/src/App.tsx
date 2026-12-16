@@ -127,9 +127,8 @@ export function App() {
           </div>
 
           <div className="user-bar">
-            <span className="user-name">{user.name}</span>
             <button type="button" className="btn" onClick={handleLogout}>
-              Sign out
+              Lock
             </button>
           </div>
         </div>

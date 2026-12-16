@@ -168,24 +168,10 @@ export function fetchCurrentUser(): Promise<AuthResponse> {
   return request<AuthResponse>('/api/auth/me');
 }
 
-export function registerUser(payload: {
-  name: string;
-  email: string;
-  password: string;
-}): Promise<AuthResponse> {
-  return request<AuthResponse>('/api/auth/register', {
+export function unlockWithPasscode(passcode: string): Promise<AuthResponse> {
+  return request<AuthResponse>('/api/auth/passcode', {
     method: 'POST',
-    body: JSON.stringify(payload),
-  });
-}
-
-export function loginUser(payload: {
-  email: string;
-  password: string;
-}): Promise<AuthResponse> {
-  return request<AuthResponse>('/api/auth/login', {
-    method: 'POST',
-    body: JSON.stringify(payload),
+    body: JSON.stringify({ passcode }),
   });
 }
 

@@ -662,6 +662,11 @@ textarea {
   margin-bottom: 1.1rem;
 }
 
+.passcode-input {
+  letter-spacing: 0.18em;
+  font-size: 1.1rem;
+}
+
 .followup-summary-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

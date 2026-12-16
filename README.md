@@ -9,7 +9,7 @@ A full-stack job application tracker built with React 19, TypeScript, Express 5,
 - **Append-only status history (`status_events`)**: Nothing is overwritten when an application moves stages. Every stage update inserts a new row into `status_events` with `status`, `next_follow_up`, `notes`, and `occurred_at`.
 - **Single-query derived state via window functions**: Both the current stage (`current_status`) and `next_follow_up` are derived from the newest event per application in one SQL query using `ROW_NUMBER() OVER (PARTITION BY application_id ORDER BY occurred_at DESC, id DESC)`, backed by a composite index `(application_id, occurred_at DESC, id DESC)`.
 - **No ORM**: Explicit parameterized SQL via `pg`, a custom transactional migration runner (`server/src/migrate.ts`), and `DATE` type parsing preserved as ISO `YYYY-MM-DD` strings to prevent timezone drift.
-- **Session cookie auth**: `bcrypt` password hashing + SHA-256-hashed 256-bit random session tokens stored in PostgreSQL `sessions` and delivered via `httpOnly`, `sameSite: 'lax'` cookies (`jt_session`). Every query scopes strictly by `user_id`.
+- **Passcode session auth**: Single-owner passcode verification (`APP_PASSCODE`) using constant-time SHA-256 comparison + SHA-256-hashed 256-bit random session tokens stored in PostgreSQL `sessions` and delivered via `httpOnly`, `sameSite: 'lax'` cookies (`jt_session`). Every query scopes strictly by `user_id`.
 
 ## Tech Stack
 
@@ -26,10 +26,9 @@ All `/api/applications*` and `/api/follow-ups` routes require a valid `jt_sessio
 | Method | Path | Auth | Description |
 | --- | --- | --- | --- |
 | `GET` | `/api/health` | Public | Database connectivity check (`{ status: "ok" }`) |
-| `POST` | `/api/auth/register` | Public | Register user (`name`, `email`, `password`), sets `jt_session` cookie |
-| `POST` | `/api/auth/login` | Public | Authenticate (`email`, `password`), sets `jt_session` cookie |
+| `POST` | `/api/auth/passcode` | Public | Verify `APP_PASSCODE` and set `jt_session` cookie for the owner account |
 | `POST` | `/api/auth/logout` | Public | Revoke session token and clear `jt_session` cookie |
-| `GET` | `/api/auth/me` | Required | Return signed-in user profile |
+| `GET` | `/api/auth/me` | Required | Return active session user |
 | `GET` | `/api/applications` | Required | Paginated applications list with `status`, `search`, `page`, `limit`, and per-stage `counts` |
 | `POST` | `/api/applications` | Required | Create application and initial `status_events` row in one transaction |
 | `GET` | `/api/applications/:id` | Required | Fetch application summary and full chronological `status_events` history |
@@ -82,6 +81,7 @@ npm test
 3. Set environment variables on Render:
    - `NODE_ENV=production`
    - `DATABASE_URL=<your Neon PostgreSQL connection string>`
+   - `APP_PASSCODE=<your private unlock passcode>`
 4. On startup, `npm start` runs `runMigrations()` automatically before Express begins listening and serving `client/dist`.
 
 ## Google Sheet Sync (GitHub Actions Cron)

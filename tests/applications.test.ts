@@ -1,20 +1,34 @@
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../server/src/app.js';
+import { createSession, SESSION_COOKIE_NAME } from '../server/src/auth.js';
 import { createThrowawayDb, type ThrowawayDb } from './helpers/testDb.js';
 
-async function registerAgent(
+const TEST_PASSCODE = 'test-passcode-123';
+
+async function unlockAgent(app: ReturnType<typeof createApp>) {
+  const agent = request.agent(app);
+  const res = await agent.post('/api/auth/passcode').send({
+    passcode: TEST_PASSCODE,
+  });
+  expect(res.status).toBe(200);
+  return agent;
+}
+
+async function createSecondUserAgent(
   app: ReturnType<typeof createApp>,
-  name: string,
+  db: ThrowawayDb,
   email: string,
 ) {
+  const inserted = await db.pool.query<{ id: number }>(
+    `INSERT INTO users (email, name, password_hash)
+     VALUES ($1, 'Second User', 'hash')
+     RETURNING id`,
+    [email],
+  );
+  const token = await createSession(db.pool, inserted.rows[0].id);
   const agent = request.agent(app);
-  const res = await agent.post('/api/auth/register').send({
-    name,
-    email,
-    password: 'password123',
-  });
-  expect(res.status).toBe(201);
+  agent.jar.setCookie(`${SESSION_COOKIE_NAME}=${token}; Path=/`);
   return agent;
 }
 
@@ -34,8 +48,8 @@ describe('Applications API & Append-Only Status History', () => {
   });
 
   it('creates an application with initial status_events row and preserves append-only history', async () => {
-    const app = createApp({ pool: db.pool });
-    const agent = await registerAgent(app, 'Alice', 'alice@example.com');
+    const app = createApp({ pool: db.pool, passcode: TEST_PASSCODE });
+    const agent = await unlockAgent(app);
 
     const createRes = await agent.post('/api/applications').send({
       company: 'Stripe',
@@ -98,9 +112,9 @@ describe('Applications API & Append-Only Status History', () => {
   });
 
   it('scopes all reads and writes strictly to the signed-in user', async () => {
-    const app = createApp({ pool: db.pool });
-    const alice = await registerAgent(app, 'Alice', 'alice@example.com');
-    const bob = await registerAgent(app, 'Bob', 'bob@example.com');
+    const app = createApp({ pool: db.pool, passcode: TEST_PASSCODE });
+    const alice = await unlockAgent(app);
+    const bob = await createSecondUserAgent(app, db, 'bob@example.com');
 
     const created = await alice.post('/api/applications').send({
       company: 'Linear',
@@ -141,8 +155,8 @@ describe('Applications API & Append-Only Status History', () => {
   });
 
   it('filters by status, searches, paginates, and returns accurate stage counts', async () => {
-    const app = createApp({ pool: db.pool });
-    const agent = await registerAgent(app, 'Alice', 'alice@example.com');
+    const app = createApp({ pool: db.pool, passcode: TEST_PASSCODE });
+    const agent = await unlockAgent(app);
 
     const seeds = [
       { company: 'Stripe', role: 'API Eng', source: 'LinkedIn', appliedDate: '2026-12-01', status: 'applied' },
@@ -188,8 +202,8 @@ describe('Applications API & Append-Only Status History', () => {
   });
 
   it('rejects invalid input payloads with structured field errors', async () => {
-    const app = createApp({ pool: db.pool });
-    const agent = await registerAgent(app, 'Alice', 'alice@example.com');
+    const app = createApp({ pool: db.pool, passcode: TEST_PASSCODE });
+    const agent = await unlockAgent(app);
 
     const badCreate = await agent.post('/api/applications').send({
       company: '',
@@ -212,8 +226,8 @@ describe('Applications API & Append-Only Status History', () => {
   });
 
   it('deletes an application and cascades its status events', async () => {
-    const app = createApp({ pool: db.pool });
-    const agent = await registerAgent(app, 'Alice', 'alice@example.com');
+    const app = createApp({ pool: db.pool, passcode: TEST_PASSCODE });
+    const agent = await unlockAgent(app);
 
     const created = await agent.post('/api/applications').send({
       company: 'Supabase',

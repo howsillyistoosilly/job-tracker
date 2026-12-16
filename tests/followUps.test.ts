@@ -1,20 +1,34 @@
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../server/src/app.js';
+import { createSession, SESSION_COOKIE_NAME } from '../server/src/auth.js';
 import { createThrowawayDb, type ThrowawayDb } from './helpers/testDb.js';
 
-async function registerAgent(
+const TEST_PASSCODE = 'test-passcode-123';
+
+async function unlockAgent(app: ReturnType<typeof createApp>) {
+  const agent = request.agent(app);
+  const res = await agent.post('/api/auth/passcode').send({
+    passcode: TEST_PASSCODE,
+  });
+  expect(res.status).toBe(200);
+  return agent;
+}
+
+async function createSecondUserAgent(
   app: ReturnType<typeof createApp>,
-  name: string,
+  db: ThrowawayDb,
   email: string,
 ) {
+  const inserted = await db.pool.query<{ id: number }>(
+    `INSERT INTO users (email, name, password_hash)
+     VALUES ($1, 'Second User', 'hash')
+     RETURNING id`,
+    [email],
+  );
+  const token = await createSession(db.pool, inserted.rows[0].id);
   const agent = request.agent(app);
-  const res = await agent.post('/api/auth/register').send({
-    name,
-    email,
-    password: 'password123',
-  });
-  expect(res.status).toBe(201);
+  agent.jar.setCookie(`${SESSION_COOKIE_NAME}=${token}; Path=/`);
   return agent;
 }
 
@@ -34,9 +48,9 @@ describe('Follow-ups SQL Query & Endpoint', () => {
   });
 
   it('returns only due today and overdue applications based on each application’s newest status_event', async () => {
-    const app = createApp({ pool: db.pool });
-    const alice = await registerAgent(app, 'Alice', 'alice@example.com');
-    const bob = await registerAgent(app, 'Bob', 'bob@example.com');
+    const app = createApp({ pool: db.pool, passcode: TEST_PASSCODE });
+    const alice = await unlockAgent(app);
+    const bob = await createSecondUserAgent(app, db, 'bob@example.com');
 
     // Overdue by 5 days relative to 2026-12-17
     await alice.post('/api/applications').send({
@@ -119,8 +133,8 @@ describe('Follow-ups SQL Query & Endpoint', () => {
   });
 
   it('rejects invalid asOf date query parameter', async () => {
-    const app = createApp({ pool: db.pool });
-    const agent = await registerAgent(app, 'Alice', 'alice@example.com');
+    const app = createApp({ pool: db.pool, passcode: TEST_PASSCODE });
+    const agent = await unlockAgent(app);
 
     const res = await agent.get('/api/follow-ups?asOf=not-a-date');
     expect(res.status).toBe(400);
