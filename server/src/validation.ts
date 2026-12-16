@@ -1,4 +1,5 @@
 import { AppError } from './errors.js';
+import { deriveExternalId, type ExternalApplicationRecord } from './queries/ingest.js';
 import { APPLICATION_STATUSES, type ApplicationStatus } from './types.js';
 
 export interface ListApplicationsFilters {
@@ -563,4 +564,118 @@ export function validatePasscodeInput(body: unknown): PasscodeInput {
   }
 
   return { passcode: trimmed };
+}
+
+export interface ValidatedIngestPayload {
+  externalSource: string;
+  record: ExternalApplicationRecord;
+}
+
+export function validateIngestApplicationInput(body: unknown): ValidatedIngestPayload {
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) {
+    throw new AppError(400, 'VALIDATION_ERROR', 'Request body must be a JSON object');
+  }
+
+  const raw = body as Record<string, unknown>;
+  const fields: Record<string, string> = {};
+
+  const company = validateRequiredText(raw.company, 'company', 'Company', 120, fields);
+  const role = validateRequiredText(raw.role, 'role', 'Role', 120, fields);
+
+  const sourceInput = validateOptionalText(raw.source, 'source', 'Source', 80, fields);
+  const source = sourceInput || 'Email';
+
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const appliedDate =
+    validateOptionalDate(raw.appliedDate, 'appliedDate', 'Applied date', fields) ?? todayIso;
+
+  let status: ApplicationStatus = 'applied';
+  if (raw.status !== undefined && raw.status !== null && raw.status !== '') {
+    if (!isValidStatus(raw.status)) {
+      fields.status = `Status must be one of: ${APPLICATION_STATUSES.join(', ')}`;
+    } else {
+      status = raw.status;
+    }
+  }
+
+  const nextFollowUp = validateOptionalDate(
+    raw.nextFollowUp,
+    'nextFollowUp',
+    'Next follow-up',
+    fields,
+  );
+  const appliedAs = validateOptionalText(
+    raw.appliedAs,
+    'appliedAs',
+    'Applied as',
+    160,
+    fields,
+  );
+  const jobUrl = validateOptionalUrl(raw.jobUrl, fields);
+  const jobDescription = validateOptionalText(
+    raw.jobDescription,
+    'jobDescription',
+    'Job description',
+    20000,
+    fields,
+  );
+  const claimedSkills = validateOptionalText(
+    raw.claimedSkills,
+    'claimedSkills',
+    'Claimed skills',
+    8000,
+    fields,
+  );
+  const notes = validateNotes(raw.notes, fields);
+
+  const externalSourceInput = validateOptionalText(
+    raw.externalSource,
+    'externalSource',
+    'External source',
+    64,
+    fields,
+  );
+  const externalSource = (externalSourceInput || 'instinct').toLowerCase();
+
+  const externalIdInput = validateOptionalText(
+    raw.externalId,
+    'externalId',
+    'External ID',
+    200,
+    fields,
+  );
+
+  let occurredAt: string | undefined;
+  if (raw.occurredAt !== undefined && raw.occurredAt !== null && raw.occurredAt !== '') {
+    if (typeof raw.occurredAt !== 'string' || Number.isNaN(Date.parse(raw.occurredAt))) {
+      fields.occurredAt = 'Occurred at must be a valid ISO timestamp';
+    } else {
+      occurredAt = new Date(raw.occurredAt).toISOString();
+    }
+  }
+
+  if (Object.keys(fields).length > 0) {
+    throw new AppError(400, 'VALIDATION_ERROR', 'Validation failed', fields);
+  }
+
+  const externalId = externalIdInput || deriveExternalId(company, role, appliedDate);
+
+  return {
+    externalSource,
+    record: {
+      externalId,
+      company,
+      role,
+      source,
+      appliedDate,
+      appliedAs,
+      jobUrl,
+      jobDescription,
+      claimedSkills,
+      status,
+      nextFollowUp,
+      notes,
+      occurredAt,
+    },
+  };
 }

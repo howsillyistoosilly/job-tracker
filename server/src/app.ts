@@ -9,6 +9,7 @@ import { createRequireAuth } from './middleware/requireAuth.js';
 import { createApplicationsRouter } from './routes/applications.js';
 import { createAuthRouter } from './routes/auth.js';
 import { createFollowUpsRouter } from './routes/followUps.js';
+import { createIngestRouter } from './routes/ingest.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -29,12 +30,14 @@ export interface CreateAppOptions {
   pool: pg.Pool;
   serveClient?: boolean;
   passcode?: string;
+  ingestApiKey?: string;
 }
 
 export function createApp({
   pool,
   serveClient = process.env.NODE_ENV === 'production',
   passcode,
+  ingestApiKey,
 }: CreateAppOptions): Express {
   const app = express();
   const requireAuth = createRequireAuth(pool);
@@ -49,6 +52,7 @@ export function createApp({
   });
 
   app.use('/api/auth', createAuthRouter(pool, passcode));
+  app.use('/api/ingest', createIngestRouter(pool, ingestApiKey));
   app.use('/api/applications', requireAuth, createApplicationsRouter(pool));
   app.use('/api/follow-ups', requireAuth, createFollowUpsRouter(pool));
 

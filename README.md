@@ -36,6 +36,7 @@ All `/api/applications*` and `/api/follow-ups` routes require a valid `jt_sessio
 | `POST` | `/api/applications/:id/events` | Required | Append a new round/status event (`status`, `nextFollowUp`, `notes`) |
 | `DELETE` | `/api/applications/:id` | Required | Delete application and cascade its `status_events` |
 | `GET` | `/api/follow-ups` | Required | Single SQL query returning overdue and due-today applications (`?asOf=YYYY-MM-DD` optional) |
+| `POST` | `/api/ingest/application` | Bearer `INGEST_API_KEY` | Idempotent bot/agent upsert keyed by `(externalSource, externalId)` without needing UI passcode or DB credentials |
 
 ## Local Development
 
@@ -82,6 +83,7 @@ npm test
    - `NODE_ENV=production`
    - `DATABASE_URL=<your Neon PostgreSQL connection string>`
    - `APP_PASSCODE=<your private unlock passcode>`
+   - `INGEST_API_KEY=<random secret bearer key for automated ingest>`
 4. On startup, `npm start` runs `runMigrations()` automatically before Express begins listening and serving `client/dist`.
 
 ## Google Sheet Sync (GitHub Actions Cron)
