@@ -88,18 +88,26 @@ npm test
 
 [`.github/workflows/sync-google-sheet.yml`](.github/workflows/sync-google-sheet.yml) runs hourly (`0 * * * *`) and manually via `workflow_dispatch` to sync rows from a Google Sheet into Neon PostgreSQL without overwriting status history (`status_events` rows are appended only when `status`, `next_follow_up`, or `notes` change).
 
-### Expected Sheet Columns
+### Premade Google Sheet Tabs (`Applications!A:Z`)
 
-Header matching is case-insensitive and flexible (`Company`, `Role`, `Source` / `Where You Found It`, `Applied Date` / `Date`, `Status` / `Stage`, `Next Follow-up`, `Notes`, and optional `External ID` / `ID`).
+The linked **Job Tracker** workbook contains 5 tabs for manual edits, email automation bots, and AI agents:
+
+1. **`Applications`** *(synced hourly to Neon Postgres)*: `External ID`, `Company`, `Role`, `Source`, `Applied Date`, `Applied As`, `Job URL`, `Status`, `Next Follow-up`, `Job Description`, `Said I Know`, `Notes`, `Mail Thread ID`
+2. **`Email Log`**: `Email ID`, `Thread ID`, `Received At`, `From`, `Subject`, `Company`, `Role`, `Detected Stage`, `Follow-up Date`, `Summary`, `Action Needed`, `Synced to Applications`
+3. **`Rounds & Interviews`**: `Application External ID`, `Company`, `Round`, `Date`, `Interviewer`, `Stage`, `Questions Asked`, `What I Claimed`, `Next Follow-up`, `Outcome / Notes`
+4. **`Follow-up Queue`**: live `FILTER` formula pulling active overdue/today follow-ups from `Applications`
+5. **`Resume & Tracks`**: reference table of resume tracks (`Track / Applied As`, `Target Roles`, `Resume Link`, `Core Skills Claimed`, `Key Projects & Metrics`, `Notes`)
+
+Header matching on `Applications` is case-insensitive and flexible (`Company`, `Role`, `Source`, `Applied Date`, `Applied As`, `Job URL`, `Status`, `Next Follow-up`, `Job Description`, `Said I Know` / `Claimed Skills`, `Notes`, `External ID`).
 
 ### Repository Secrets
 
-`DATABASE_URL` is configured in GitHub repository secrets. Add:
+`DATABASE_URL`, `GOOGLE_SHEET_ID`, `GOOGLE_SHEET_RANGE`, and `GOOGLE_SERVICE_ACCOUNT_JSON` are configured in GitHub repository secrets. Supported variables:
 
-- `SYNC_USER_EMAIL`: email of the registered Job Tracker user who owns the synced rows (optional if only one user exists)
+- `SYNC_USER_EMAIL` *(optional when only one user row exists)*: email of the Job Tracker owner user
 - **Option 1 (Private Sheet via Service Account):**
   - `GOOGLE_SHEET_ID`: spreadsheet ID from the sheet URL
   - `GOOGLE_SERVICE_ACCOUNT_JSON`: service account JSON key (raw or base64); share the Google Sheet with the service account's `client_email`
-  - `GOOGLE_SHEET_RANGE` *(optional)*: defaults to `Sheet1!A:Z`
+  - `GOOGLE_SHEET_RANGE` *(optional)*: defaults to `Applications!A:Z`
 - **Option 2 (Published CSV):**
   - `GOOGLE_SHEET_CSV_URL`: published CSV export URL from Google Sheets

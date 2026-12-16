@@ -94,7 +94,7 @@ async function fetchSheetGrid(): Promise<string[][]> {
 
   const sheetId = process.env.GOOGLE_SHEET_ID?.trim();
   const saJson = process.env.GOOGLE_SERVICE_ACCOUNT_JSON?.trim();
-  const range = process.env.GOOGLE_SHEET_RANGE?.trim() || 'Sheet1!A:Z';
+  const range = process.env.GOOGLE_SHEET_RANGE?.trim() || 'Applications!A:Z';
 
   if (!sheetId || !saJson) {
     throw new Error(
