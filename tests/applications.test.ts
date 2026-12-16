@@ -42,6 +42,10 @@ describe('Applications API & Append-Only Status History', () => {
       role: 'Backend Engineer',
       source: 'Referral',
       appliedDate: '2026-12-01',
+      appliedAs: 'Backend Node & Postgres',
+      jobUrl: 'https://stripe.com/jobs/backend-eng',
+      jobDescription: 'Build idempotent payment APIs in Node and PostgreSQL.',
+      claimedSkills: 'PostgreSQL window functions, Node.js, Redis rate limiting',
       status: 'applied',
       nextFollowUp: '2026-12-08',
       notes: 'Submitted via Jane referral',
@@ -50,6 +54,14 @@ describe('Applications API & Append-Only Status History', () => {
     expect(createRes.status).toBe(201);
     const appId = createRes.body.id as number;
     expect(createRes.body.currentStatus).toBe('applied');
+    expect(createRes.body.appliedAs).toBe('Backend Node & Postgres');
+    expect(createRes.body.jobUrl).toBe('https://stripe.com/jobs/backend-eng');
+    expect(createRes.body.jobDescription).toBe(
+      'Build idempotent payment APIs in Node and PostgreSQL.',
+    );
+    expect(createRes.body.claimedSkills).toBe(
+      'PostgreSQL window functions, Node.js, Redis rate limiting',
+    );
     expect(createRes.body.events).toHaveLength(1);
 
     const screenRes = await agent.post(`/api/applications/${appId}/events`).send({
@@ -184,6 +196,7 @@ describe('Applications API & Append-Only Status History', () => {
       role: 'Engineer',
       source: '',
       appliedDate: '2026-02-30',
+      jobUrl: 'javascript:alert(1)',
       status: 'unknown_stage',
     });
 
@@ -193,6 +206,7 @@ describe('Applications API & Append-Only Status History', () => {
       company: expect.any(String),
       source: expect.any(String),
       appliedDate: expect.any(String),
+      jobUrl: expect.any(String),
       status: expect.any(String),
     });
   });

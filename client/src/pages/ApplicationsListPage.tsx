@@ -83,7 +83,7 @@ export function ApplicationsListPage({
         </div>
         <button
           type="button"
-          className="btn btn-primary"
+          className="btn btn-primary header-cta"
           onClick={() => setShowNewModal(true)}
         >
           + New Application
@@ -123,7 +123,7 @@ export function ApplicationsListPage({
         <input
           type="search"
           className="search-input"
-          placeholder="Search company, role, or source..."
+          placeholder="Search company, role, source, or track..."
           value={searchInput}
           onChange={(e) => setSearchInput(e.target.value)}
           aria-label="Search applications"
@@ -141,7 +141,7 @@ export function ApplicationsListPage({
           </div>
         ) : (
           <>
-            <div className="table-wrap">
+            <div className="table-wrap desktop-table">
               <table className="apps-table">
                 <thead>
                   <tr>
@@ -162,6 +162,11 @@ export function ApplicationsListPage({
                       <td>
                         <div className="company-cell">{item.company}</div>
                         <div className="role-cell">{item.role}</div>
+                        {item.appliedAs && (
+                          <div className="applied-as-pill">
+                            As: {item.appliedAs}
+                          </div>
+                        )}
                       </td>
                       <td>{item.source}</td>
                       <td className="mono-date">{item.appliedDate}</td>
@@ -180,6 +185,49 @@ export function ApplicationsListPage({
                   ))}
                 </tbody>
               </table>
+            </div>
+
+            <div className="mobile-cards">
+              {data.items.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className="mobile-app-card"
+                  onClick={() => onSelectApplication(item.id)}
+                >
+                  <div className="mobile-card-top">
+                    <div>
+                      <div className="company-cell">{item.company}</div>
+                      <div className="role-cell">{item.role}</div>
+                    </div>
+                    <StatusBadge status={item.currentStatus} />
+                  </div>
+
+                  {item.appliedAs && (
+                    <div className="applied-as-pill">
+                      Applied as: {item.appliedAs}
+                    </div>
+                  )}
+
+                  <div className="mobile-card-meta">
+                    <span>{item.source}</span>
+                    <span>•</span>
+                    <span className="mono-date">{item.appliedDate}</span>
+                    {item.nextFollowUp && (
+                      <>
+                        <span>•</span>
+                        <span className="mono-date">
+                          Follow-up: {item.nextFollowUp}
+                        </span>
+                      </>
+                    )}
+                  </div>
+
+                  {item.latestNotes && (
+                    <div className="mobile-card-notes">{item.latestNotes}</div>
+                  )}
+                </button>
+              ))}
             </div>
 
             <div className="pagination">

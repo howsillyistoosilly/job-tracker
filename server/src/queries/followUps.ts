@@ -12,6 +12,8 @@ interface FollowUpRow {
   role: string;
   source: string;
   applied_date: string;
+  applied_as: string;
+  job_url: string;
   current_status: ApplicationStatus;
   next_follow_up: string | null;
   latest_notes: string;
@@ -53,6 +55,8 @@ export async function listFollowUpsForUser(
       a.role,
       a.source,
       a.applied_date,
+      a.applied_as,
+      a.job_url,
       a.created_at,
       a.updated_at,
       le.status AS current_status,

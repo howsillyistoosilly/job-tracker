@@ -23,6 +23,8 @@ interface ApplicationDetailPageProps {
   onBack: () => void;
 }
 
+type DetailTab = 'timeline' | 'jd' | 'skills';
+
 function formatDateTime(iso: string): string {
   return new Date(iso).toLocaleString(undefined, {
     dateStyle: 'medium',
@@ -37,6 +39,7 @@ export function ApplicationDetailPage({
   const [detail, setDetail] = useState<ApplicationDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<DetailTab>('timeline');
 
   const [eventStatus, setEventStatus] = useState<ApplicationStatus>('screening');
   const [eventFollowUp, setEventFollowUp] = useState('');
@@ -50,10 +53,25 @@ export function ApplicationDetailPage({
   const [editRole, setEditRole] = useState('');
   const [editSource, setEditSource] = useState('');
   const [editAppliedDate, setEditAppliedDate] = useState('');
+  const [editAppliedAs, setEditAppliedAs] = useState('');
+  const [editJobUrl, setEditJobUrl] = useState('');
+  const [editJobDescription, setEditJobDescription] = useState('');
+  const [editClaimedSkills, setEditClaimedSkills] = useState('');
   const [editFieldErrors, setEditFieldErrors] = useState<Record<string, string>>({});
   const [editError, setEditError] = useState<string | null>(null);
   const [savingEdit, setSavingEdit] = useState(false);
   const [deleting, setDeleting] = useState(false);
+
+  function syncEditFields(data: ApplicationDetail) {
+    setEditCompany(data.company);
+    setEditRole(data.role);
+    setEditSource(data.source);
+    setEditAppliedDate(data.appliedDate);
+    setEditAppliedAs(data.appliedAs);
+    setEditJobUrl(data.jobUrl);
+    setEditJobDescription(data.jobDescription);
+    setEditClaimedSkills(data.claimedSkills);
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -66,10 +84,7 @@ export function ApplicationDetailPage({
           setDetail(res);
           setEventStatus(res.currentStatus);
           setEventFollowUp(res.nextFollowUp ?? '');
-          setEditCompany(res.company);
-          setEditRole(res.role);
-          setEditSource(res.source);
-          setEditAppliedDate(res.appliedDate);
+          syncEditFields(res);
         }
       })
       .catch((err) => {
@@ -140,6 +155,10 @@ export function ApplicationDetailPage({
       role: editRole,
       source: editSource,
       appliedDate: editAppliedDate,
+      appliedAs: editAppliedAs,
+      jobUrl: editJobUrl,
+      jobDescription: editJobDescription,
+      claimedSkills: editClaimedSkills,
     });
     setEditFieldErrors(errors);
     if (Object.keys(errors).length > 0) {
@@ -153,8 +172,13 @@ export function ApplicationDetailPage({
         role: editRole.trim(),
         source: editSource.trim(),
         appliedDate: editAppliedDate.trim(),
+        appliedAs: editAppliedAs.trim(),
+        jobUrl: editJobUrl.trim(),
+        jobDescription: editJobDescription.trim(),
+        claimedSkills: editClaimedSkills.trim(),
       });
       setDetail(updated);
+      syncEditFields(updated);
       setEditing(false);
     } catch (err) {
       if (err instanceof ApiClientError) {
@@ -207,6 +231,23 @@ export function ApplicationDetailPage({
               <div>
                 <h1 className="page-title">{detail.company}</h1>
                 <p className="page-subtitle">{detail.role}</p>
+                <div className="detail-badges-row">
+                  {detail.appliedAs && (
+                    <span className="applied-as-pill">
+                      Applied as: {detail.appliedAs}
+                    </span>
+                  )}
+                  {detail.jobUrl && (
+                    <a
+                      href={detail.jobUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="job-link-pill"
+                    >
+                      Open Job Posting ↗
+                    </a>
+                  )}
+                </div>
               </div>
               <div className="header-actions">
                 <StatusBadge status={detail.currentStatus} />
@@ -215,7 +256,7 @@ export function ApplicationDetailPage({
                   className="btn"
                   onClick={() => setEditing((v) => !v)}
                 >
-                  {editing ? 'Cancel Edit' : 'Edit Details'}
+                  {editing ? 'Cancel Edit' : 'Edit Details & JD'}
                 </button>
                 <button
                   type="button"
@@ -283,7 +324,63 @@ export function ApplicationDetailPage({
                       <span className="field-error">{editFieldErrors.appliedDate}</span>
                     )}
                   </label>
+
+                  <label className="field">
+                    <span className="field-label">Applied As / Positioning</span>
+                    <input
+                      type="text"
+                      className="input"
+                      value={editAppliedAs}
+                      onChange={(e) => setEditAppliedAs(e.target.value)}
+                      placeholder="e.g. Backend Node/Postgres, Resume v3"
+                    />
+                    {editFieldErrors.appliedAs && (
+                      <span className="field-error">{editFieldErrors.appliedAs}</span>
+                    )}
+                  </label>
+
+                  <label className="field">
+                    <span className="field-label">Job Posting URL</span>
+                    <input
+                      type="url"
+                      className="input"
+                      value={editJobUrl}
+                      onChange={(e) => setEditJobUrl(e.target.value)}
+                      placeholder="https://..."
+                    />
+                    {editFieldErrors.jobUrl && (
+                      <span className="field-error">{editFieldErrors.jobUrl}</span>
+                    )}
+                  </label>
                 </div>
+
+                <label className="field">
+                  <span className="field-label">What I Said I Know / Talking Points</span>
+                  <textarea
+                    className="input textarea"
+                    rows={4}
+                    value={editClaimedSkills}
+                    onChange={(e) => setEditClaimedSkills(e.target.value)}
+                    placeholder="Skills, projects, or metrics you emphasized for this role..."
+                  />
+                  {editFieldErrors.claimedSkills && (
+                    <span className="field-error">{editFieldErrors.claimedSkills}</span>
+                  )}
+                </label>
+
+                <label className="field">
+                  <span className="field-label">Job Description</span>
+                  <textarea
+                    className="input textarea"
+                    rows={6}
+                    value={editJobDescription}
+                    onChange={(e) => setEditJobDescription(e.target.value)}
+                    placeholder="Paste the full job description..."
+                  />
+                  {editFieldErrors.jobDescription && (
+                    <span className="field-error">{editFieldErrors.jobDescription}</span>
+                  )}
+                </label>
 
                 <div className="form-actions">
                   <button
@@ -291,7 +388,7 @@ export function ApplicationDetailPage({
                     className="btn btn-primary"
                     disabled={savingEdit}
                   >
-                    {savingEdit ? 'Saving...' : 'Save Details'}
+                    {savingEdit ? 'Saving...' : 'Save Changes'}
                   </button>
                 </div>
               </form>
@@ -317,108 +414,195 @@ export function ApplicationDetailPage({
             )}
           </div>
 
-          <div className="detail-grid">
-            <div className="card panel">
-              <h2 className="panel-title">
-                Status History ({detail.events.length})
-              </h2>
-              <ul className="timeline">
-                {detail.events.map((event) => (
-                  <li key={event.id} className="timeline-item">
-                    <div className="timeline-top">
-                      <StatusBadge status={event.status} />
-                      <span className="mono-date">
-                        {formatDateTime(event.occurredAt)}
-                      </span>
-                    </div>
-                    <p className="timeline-notes">
-                      {event.notes || 'No notes recorded for this stage.'}
-                    </p>
-                    {event.nextFollowUp && (
-                      <div className="timeline-followup">
-                        Next follow-up: <strong>{event.nextFollowUp}</strong>
-                      </div>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            <div className="card panel">
-              <h2 className="panel-title">Append Status / Round</h2>
-              <p className="panel-hint">
-                Every update appends a new event — previous round notes are preserved.
-              </p>
-
-              <form onSubmit={handleAppendEvent} className="form-stack" noValidate>
-                {eventError && <div className="error-banner">{eventError}</div>}
-
-                <label className="field">
-                  <span className="field-label">Stage *</span>
-                  <select
-                    className="input"
-                    value={eventStatus}
-                    onChange={(e) => setEventStatus(e.target.value as ApplicationStatus)}
-                  >
-                    {APPLICATION_STATUSES.map((s) => (
-                      <option key={s} value={s}>
-                        {STATUS_LABELS[s]}
-                      </option>
-                    ))}
-                  </select>
-                  {eventFieldErrors.status && (
-                    <span className="field-error">{eventFieldErrors.status}</span>
-                  )}
-                </label>
-
-                <label className="field">
-                  <span className="field-label">Next Follow-up</span>
-                  <div className="input-row">
-                    <input
-                      type="date"
-                      className="input"
-                      value={eventFollowUp}
-                      onChange={(e) => setEventFollowUp(e.target.value)}
-                    />
-                    {eventFollowUp && (
-                      <button
-                        type="button"
-                        className="btn"
-                        onClick={() => setEventFollowUp('')}
-                      >
-                        Clear
-                      </button>
-                    )}
-                  </div>
-                  {eventFieldErrors.nextFollowUp && (
-                    <span className="field-error">{eventFieldErrors.nextFollowUp}</span>
-                  )}
-                </label>
-
-                <label className="field">
-                  <span className="field-label">Round Notes</span>
-                  <textarea
-                    className="input textarea"
-                    rows={4}
-                    value={eventNotes}
-                    onChange={(e) => setEventNotes(e.target.value)}
-                    placeholder="Interviewer names, questions asked, next steps..."
-                  />
-                  {eventFieldErrors.notes && (
-                    <span className="field-error">{eventFieldErrors.notes}</span>
-                  )}
-                </label>
-
-                <button
-                  type="submit"
-                  className="btn btn-primary"
-                  disabled={savingEvent}
-                >
-                  {savingEvent ? 'Appending...' : 'Append Update'}
-                </button>
-              </form>
-            </div>
+          <div className="detail-tabs" role="tablist" aria-label="Application sections">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'timeline'}
+              className={`stage-tab ${activeTab === 'timeline' ? 'active' : ''}`}
+              onClick={() => setActiveTab('timeline')}
+            >
+              <span>Timeline</span>
+              <span className="stage-count">{detail.events.length}</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'jd'}
+              className={`stage-tab ${activeTab === 'jd' ? 'active' : ''}`}
+              onClick={() => setActiveTab('jd')}
+            >
+              <span>Job Description</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'skills'}
+              className={`stage-tab ${activeTab === 'skills' ? 'active' : ''}`}
+              onClick={() => setActiveTab('skills')}
+            >
+              <span>What I Said I Know</span>
+            </button>
           </div>
+
+          {activeTab === 'timeline' && (
+            <div className="detail-grid">
+              <div className="card panel">
+                <h2 className="panel-title">
+                  Status History ({detail.events.length})
+                </h2>
+                <ul className="timeline">
+                  {detail.events.map((event) => (
+                    <li key={event.id} className="timeline-item">
+                      <div className="timeline-top">
+                        <StatusBadge status={event.status} />
+                        <span className="mono-date">
+                          {formatDateTime(event.occurredAt)}
+                        </span>
+                      </div>
+                      <p className="timeline-notes">
+                        {event.notes || 'No notes recorded for this stage.'}
+                      </p>
+                      {event.nextFollowUp && (
+                        <div className="timeline-followup">
+                          Next follow-up: <strong>{event.nextFollowUp}</strong>
+                        </div>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="card panel">
+                <h2 className="panel-title">Append Status / Round</h2>
+                <p className="panel-hint">
+                  Every update appends a new event — previous round notes are preserved.
+                </p>
+
+                <form onSubmit={handleAppendEvent} className="form-stack" noValidate>
+                  {eventError && <div className="error-banner">{eventError}</div>}
+
+                  <label className="field">
+                    <span className="field-label">Stage *</span>
+                    <select
+                      className="input"
+                      value={eventStatus}
+                      onChange={(e) => setEventStatus(e.target.value as ApplicationStatus)}
+                    >
+                      {APPLICATION_STATUSES.map((s) => (
+                        <option key={s} value={s}>
+                          {STATUS_LABELS[s]}
+                        </option>
+                      ))}
+                    </select>
+                    {eventFieldErrors.status && (
+                      <span className="field-error">{eventFieldErrors.status}</span>
+                    )}
+                  </label>
+
+                  <label className="field">
+                    <span className="field-label">Next Follow-up</span>
+                    <div className="input-row">
+                      <input
+                        type="date"
+                        className="input"
+                        value={eventFollowUp}
+                        onChange={(e) => setEventFollowUp(e.target.value)}
+                      />
+                      {eventFollowUp && (
+                        <button
+                          type="button"
+                          className="btn"
+                          onClick={() => setEventFollowUp('')}
+                        >
+                          Clear
+                        </button>
+                      )}
+                    </div>
+                    {eventFieldErrors.nextFollowUp && (
+                      <span className="field-error">{eventFieldErrors.nextFollowUp}</span>
+                    )}
+                  </label>
+
+                  <label className="field">
+                    <span className="field-label">Round Notes</span>
+                    <textarea
+                      className="input textarea"
+                      rows={4}
+                      value={eventNotes}
+                      onChange={(e) => setEventNotes(e.target.value)}
+                      placeholder="Interviewer names, questions asked, next steps..."
+                    />
+                    {eventFieldErrors.notes && (
+                      <span className="field-error">{eventFieldErrors.notes}</span>
+                    )}
+                  </label>
+
+                  <button
+                    type="submit"
+                    className="btn btn-primary"
+                    disabled={savingEvent}
+                  >
+                    {savingEvent ? 'Appending...' : 'Append Update'}
+                  </button>
+                </form>
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'jd' && (
+            <div className="card panel">
+              <div className="panel-header-row">
+                <h2 className="panel-title" style={{ margin: 0 }}>
+                  Job Description
+                </h2>
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => setEditing(true)}
+                >
+                  Edit
+                </button>
+              </div>
+              {detail.jobDescription ? (
+                <div className="prep-body">{detail.jobDescription}</div>
+              ) : (
+                <div className="empty-state" style={{ padding: '1.5rem 0' }}>
+                  No job description saved yet. Tap Edit to paste it so you can review it before calls.
+                </div>
+              )}
+            </div>
+          )}
+
+          {activeTab === 'skills' && (
+            <div className="card panel">
+              <div className="panel-header-row">
+                <h2 className="panel-title" style={{ margin: 0 }}>
+                  What I Said I Know
+                </h2>
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => setEditing(true)}
+                >
+                  Edit
+                </button>
+              </div>
+              {detail.appliedAs && (
+                <div className="prep-callout">
+                  <span className="meta-label">Applied As</span>
+                  <div className="meta-value">{detail.appliedAs}</div>
+                </div>
+              )}
+              {detail.claimedSkills ? (
+                <div className="prep-body">{detail.claimedSkills}</div>
+              ) : (
+                <div className="empty-state" style={{ padding: '1.5rem 0' }}>
+                  Nothing recorded yet. Tap Edit to note the skills, projects, and resume claims you used here.
+                </div>
+              )}
+            </div>
+          )}
         </>
       )}
     </div>

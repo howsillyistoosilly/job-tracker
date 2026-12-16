@@ -99,6 +99,10 @@ export interface CreateApplicationPayload {
   role: string;
   source: string;
   appliedDate: string;
+  appliedAs: string;
+  jobUrl: string;
+  jobDescription: string;
+  claimedSkills: string;
   status: ApplicationStatus;
   nextFollowUp: string | null;
   notes: string;
@@ -118,6 +122,10 @@ export interface UpdateApplicationPayload {
   role?: string;
   source?: string;
   appliedDate?: string;
+  appliedAs?: string;
+  jobUrl?: string;
+  jobDescription?: string;
+  claimedSkills?: string;
 }
 
 export function updateApplication(

@@ -21,6 +21,10 @@ export function NewApplicationModal({
   const [role, setRole] = useState('');
   const [source, setSource] = useState('');
   const [appliedDate, setAppliedDate] = useState(todayIsoDate);
+  const [appliedAs, setAppliedAs] = useState('');
+  const [jobUrl, setJobUrl] = useState('');
+  const [jobDescription, setJobDescription] = useState('');
+  const [claimedSkills, setClaimedSkills] = useState('');
   const [status, setStatus] = useState<ApplicationStatus>('applied');
   const [nextFollowUp, setNextFollowUp] = useState('');
   const [notes, setNotes] = useState('');
@@ -37,6 +41,10 @@ export function NewApplicationModal({
       role,
       source,
       appliedDate,
+      appliedAs,
+      jobUrl,
+      jobDescription,
+      claimedSkills,
       status,
       nextFollowUp,
       notes,
@@ -53,6 +61,10 @@ export function NewApplicationModal({
         role: role.trim(),
         source: source.trim(),
         appliedDate: appliedDate.trim(),
+        appliedAs: appliedAs.trim(),
+        jobUrl: jobUrl.trim(),
+        jobDescription: jobDescription.trim(),
+        claimedSkills: claimedSkills.trim(),
         status,
         nextFollowUp: nextFollowUp.trim() ? nextFollowUp.trim() : null,
         notes: notes.trim(),
@@ -148,6 +160,36 @@ export function NewApplicationModal({
 
           <div className="form-row-2">
             <label className="field">
+              <span className="field-label">Applied As / Positioning</span>
+              <input
+                type="text"
+                className="input"
+                value={appliedAs}
+                onChange={(e) => setAppliedAs(e.target.value)}
+                placeholder="e.g. Full-Stack Node/React, Resume v3"
+              />
+              {fieldErrors.appliedAs && (
+                <span className="field-error">{fieldErrors.appliedAs}</span>
+              )}
+            </label>
+
+            <label className="field">
+              <span className="field-label">Job Posting URL</span>
+              <input
+                type="url"
+                className="input"
+                value={jobUrl}
+                onChange={(e) => setJobUrl(e.target.value)}
+                placeholder="https://..."
+              />
+              {fieldErrors.jobUrl && (
+                <span className="field-error">{fieldErrors.jobUrl}</span>
+              )}
+            </label>
+          </div>
+
+          <div className="form-row-2">
+            <label className="field">
               <span className="field-label">Initial Stage</span>
               <select
                 className="input"
@@ -180,10 +222,38 @@ export function NewApplicationModal({
           </div>
 
           <label className="field">
-            <span className="field-label">Notes</span>
+            <span className="field-label">What I Said I Know / Talking Points</span>
             <textarea
               className="input textarea"
               rows={3}
+              value={claimedSkills}
+              onChange={(e) => setClaimedSkills(e.target.value)}
+              placeholder="Skills, projects, or metrics you highlighted on this resume/call..."
+            />
+            {fieldErrors.claimedSkills && (
+              <span className="field-error">{fieldErrors.claimedSkills}</span>
+            )}
+          </label>
+
+          <label className="field">
+            <span className="field-label">Job Description</span>
+            <textarea
+              className="input textarea"
+              rows={4}
+              value={jobDescription}
+              onChange={(e) => setJobDescription(e.target.value)}
+              placeholder="Paste the job description so you can review it on your phone before calls..."
+            />
+            {fieldErrors.jobDescription && (
+              <span className="field-error">{fieldErrors.jobDescription}</span>
+            )}
+          </label>
+
+          <label className="field">
+            <span className="field-label">Initial Round Notes</span>
+            <textarea
+              className="input textarea"
+              rows={2}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Recruiter contact, referral details, or round notes..."

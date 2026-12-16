@@ -20,6 +20,8 @@ interface SummaryRow {
   role: string;
   source: string;
   applied_date: string;
+  applied_as: string;
+  job_url: string;
   current_status: ApplicationStatus;
   next_follow_up: string | null;
   latest_notes: string;
@@ -27,6 +29,11 @@ interface SummaryRow {
   created_at: Date | string;
   updated_at: Date | string;
   filtered_total?: number;
+}
+
+interface DetailRow extends SummaryRow {
+  job_description: string;
+  claimed_skills: string;
 }
 
 interface CountsRow {
@@ -60,6 +67,8 @@ export function mapSummaryRow(row: SummaryRow): ApplicationSummary {
     role: row.role,
     source: row.source,
     appliedDate: row.applied_date,
+    appliedAs: row.applied_as ?? '',
+    jobUrl: row.job_url ?? '',
     currentStatus: row.current_status,
     nextFollowUp: row.next_follow_up,
     latestNotes: row.latest_notes,
@@ -145,7 +154,7 @@ export async function listApplicationsForUser(
     params.push(`%${filters.search}%`);
     const idx = params.length;
     conditions.push(
-      `(a.company ILIKE $${idx} OR a.role ILIKE $${idx} OR a.source ILIKE $${idx})`,
+      `(a.company ILIKE $${idx} OR a.role ILIKE $${idx} OR a.source ILIKE $${idx} OR a.applied_as ILIKE $${idx})`,
     );
   }
 
@@ -167,6 +176,8 @@ export async function listApplicationsForUser(
         a.role,
         a.source,
         a.applied_date,
+        a.applied_as,
+        a.job_url,
         a.created_at,
         a.updated_at,
         le.status AS current_status,
@@ -222,7 +233,7 @@ export async function getApplicationDetailForUser(
   userId: number,
   applicationId: number,
 ): Promise<ApplicationDetail | null> {
-  const appResult = await pool.query<SummaryRow>(
+  const appResult = await pool.query<DetailRow>(
     `
     WITH latest_events AS (
       SELECT
@@ -245,6 +256,10 @@ export async function getApplicationDetailForUser(
       a.role,
       a.source,
       a.applied_date,
+      a.applied_as,
+      a.job_url,
+      a.job_description,
+      a.claimed_skills,
       a.created_at,
       a.updated_at,
       le.status AS current_status,
@@ -283,6 +298,8 @@ export async function getApplicationDetailForUser(
 
   return {
     ...mapSummaryRow(row),
+    jobDescription: row.job_description ?? '',
+    claimedSkills: row.claimed_skills ?? '',
     events: eventsResult.rows.map(mapEventRow),
   };
 }
@@ -299,11 +316,24 @@ export async function createApplicationForUser(
     await client.query('BEGIN');
     const appResult = await client.query<{ id: number }>(
       `
-      INSERT INTO applications (user_id, company, role, source, applied_date)
-      VALUES ($1, $2, $3, $4, $5)
+      INSERT INTO applications (
+        user_id, company, role, source, applied_date,
+        applied_as, job_url, job_description, claimed_skills
+      )
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
       RETURNING id
       `,
-      [userId, input.company, input.role, input.source, input.appliedDate],
+      [
+        userId,
+        input.company,
+        input.role,
+        input.source,
+        input.appliedDate,
+        input.appliedAs,
+        input.jobUrl,
+        input.jobDescription,
+        input.claimedSkills,
+      ],
     );
     applicationId = appResult.rows[0].id;
 
@@ -422,6 +452,22 @@ export async function updateApplicationForUser(
     if (input.appliedDate !== undefined) {
       params.push(input.appliedDate);
       setClauses.push(`applied_date = $${params.length}`);
+    }
+    if (input.appliedAs !== undefined) {
+      params.push(input.appliedAs);
+      setClauses.push(`applied_as = $${params.length}`);
+    }
+    if (input.jobUrl !== undefined) {
+      params.push(input.jobUrl);
+      setClauses.push(`job_url = $${params.length}`);
+    }
+    if (input.jobDescription !== undefined) {
+      params.push(input.jobDescription);
+      setClauses.push(`job_description = $${params.length}`);
+    }
+    if (input.claimedSkills !== undefined) {
+      params.push(input.claimedSkills);
+      setClauses.push(`claimed_skills = $${params.length}`);
     }
 
     params.push(applicationId, userId);

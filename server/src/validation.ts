@@ -13,6 +13,10 @@ export interface CreateApplicationInput {
   role: string;
   source: string;
   appliedDate: string;
+  appliedAs: string;
+  jobUrl: string;
+  jobDescription: string;
+  claimedSkills: string;
   status: ApplicationStatus;
   nextFollowUp: string | null;
   notes: string;
@@ -30,6 +34,10 @@ export interface UpdateApplicationInput {
   role?: string;
   source?: string;
   appliedDate?: string;
+  appliedAs?: string;
+  jobUrl?: string;
+  jobDescription?: string;
+  claimedSkills?: string;
   status?: ApplicationStatus;
   nextFollowUp?: string | null;
   notes?: string;
@@ -110,23 +118,54 @@ function validateOptionalDate(
   return value.trim();
 }
 
-function validateNotes(
+function validateOptionalText(
   value: unknown,
+  field: string,
+  label: string,
+  maxLength: number,
   fields: Record<string, string>,
 ): string {
   if (value === undefined || value === null) {
     return '';
   }
   if (typeof value !== 'string') {
-    fields.notes = 'Notes must be text';
+    fields[field] = `${label} must be text`;
     return '';
   }
   const trimmed = value.trim();
-  if (trimmed.length > 4000) {
-    fields.notes = 'Notes must be 4000 characters or fewer';
+  if (trimmed.length > maxLength) {
+    fields[field] = `${label} must be ${maxLength} characters or fewer`;
     return '';
   }
   return trimmed;
+}
+
+function validateOptionalUrl(
+  value: unknown,
+  fields: Record<string, string>,
+): string {
+  const trimmed = validateOptionalText(value, 'jobUrl', 'Job URL', 500, fields);
+  if (!trimmed) {
+    return '';
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      fields.jobUrl = 'Job URL must start with http:// or https://';
+      return '';
+    }
+    return trimmed;
+  } catch {
+    fields.jobUrl = 'Job URL must be a valid http:// or https:// URL';
+    return '';
+  }
+}
+
+function validateNotes(
+  value: unknown,
+  fields: Record<string, string>,
+): string {
+  return validateOptionalText(value, 'notes', 'Notes', 4000, fields);
 }
 
 export function parsePositiveInt(value: unknown, fieldName: string): number {
@@ -238,6 +277,28 @@ export function validateCreateApplicationInput(
     'Next follow-up',
     fields,
   );
+  const appliedAs = validateOptionalText(
+    record.appliedAs,
+    'appliedAs',
+    'Applied as',
+    160,
+    fields,
+  );
+  const jobUrl = validateOptionalUrl(record.jobUrl, fields);
+  const jobDescription = validateOptionalText(
+    record.jobDescription,
+    'jobDescription',
+    'Job description',
+    20000,
+    fields,
+  );
+  const claimedSkills = validateOptionalText(
+    record.claimedSkills,
+    'claimedSkills',
+    'Claimed skills',
+    8000,
+    fields,
+  );
   const notes = validateNotes(record.notes, fields);
 
   if (Object.keys(fields).length > 0) {
@@ -249,6 +310,10 @@ export function validateCreateApplicationInput(
     role,
     source,
     appliedDate,
+    appliedAs,
+    jobUrl,
+    jobDescription,
+    claimedSkills,
     status,
     nextFollowUp,
     notes,
@@ -325,6 +390,36 @@ export function validateUpdateApplicationInput(
       result.appliedDate = record.appliedDate.trim();
     }
   }
+  if ('appliedAs' in record) {
+    result.appliedAs = validateOptionalText(
+      record.appliedAs,
+      'appliedAs',
+      'Applied as',
+      160,
+      fields,
+    );
+  }
+  if ('jobUrl' in record) {
+    result.jobUrl = validateOptionalUrl(record.jobUrl, fields);
+  }
+  if ('jobDescription' in record) {
+    result.jobDescription = validateOptionalText(
+      record.jobDescription,
+      'jobDescription',
+      'Job description',
+      20000,
+      fields,
+    );
+  }
+  if ('claimedSkills' in record) {
+    result.claimedSkills = validateOptionalText(
+      record.claimedSkills,
+      'claimedSkills',
+      'Claimed skills',
+      8000,
+      fields,
+    );
+  }
   if ('status' in record) {
     if (!isValidStatus(record.status)) {
       fields.status = `Status must be one of: ${APPLICATION_STATUSES.join(', ')}`;
@@ -350,6 +445,10 @@ export function validateUpdateApplicationInput(
     result.role === undefined &&
     result.source === undefined &&
     result.appliedDate === undefined &&
+    result.appliedAs === undefined &&
+    result.jobUrl === undefined &&
+    result.jobDescription === undefined &&
+    result.claimedSkills === undefined &&
     result.status === undefined &&
     result.nextFollowUp === undefined &&
     result.notes === undefined

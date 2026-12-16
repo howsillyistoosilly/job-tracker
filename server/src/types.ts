@@ -32,6 +32,8 @@ export interface ApplicationSummary {
   role: string;
   source: string;
   appliedDate: string;
+  appliedAs: string;
+  jobUrl: string;
   currentStatus: ApplicationStatus;
   nextFollowUp: string | null;
   latestNotes: string;
@@ -41,6 +43,8 @@ export interface ApplicationSummary {
 }
 
 export interface ApplicationDetail extends ApplicationSummary {
+  jobDescription: string;
+  claimedSkills: string;
   events: StatusEvent[];
 }
 

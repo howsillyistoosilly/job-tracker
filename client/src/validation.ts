@@ -26,11 +26,53 @@ export function todayIsoDate(): string {
   return `${year}-${month}-${day}`;
 }
 
+function validateJobContextFields(
+  values: {
+    appliedAs: string;
+    jobUrl: string;
+    jobDescription: string;
+    claimedSkills: string;
+  },
+  errors: Record<string, string>,
+): void {
+  if (values.appliedAs.trim().length > 160) {
+    errors.appliedAs = 'Applied as must be 160 characters or fewer';
+  }
+
+  const trimmedUrl = values.jobUrl.trim();
+  if (trimmedUrl) {
+    if (trimmedUrl.length > 500) {
+      errors.jobUrl = 'Job URL must be 500 characters or fewer';
+    } else {
+      try {
+        const parsed = new URL(trimmedUrl);
+        if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+          errors.jobUrl = 'Job URL must start with http:// or https://';
+        }
+      } catch {
+        errors.jobUrl = 'Job URL must be a valid http:// or https:// URL';
+      }
+    }
+  }
+
+  if (values.jobDescription.trim().length > 20000) {
+    errors.jobDescription = 'Job description must be 20,000 characters or fewer';
+  }
+
+  if (values.claimedSkills.trim().length > 8000) {
+    errors.claimedSkills = 'Claimed skills must be 8,000 characters or fewer';
+  }
+}
+
 export function validateCreateApplicationForm(values: {
   company: string;
   role: string;
   source: string;
   appliedDate: string;
+  appliedAs: string;
+  jobUrl: string;
+  jobDescription: string;
+  claimedSkills: string;
   status: ApplicationStatus;
   nextFollowUp: string;
   notes: string;
@@ -59,6 +101,8 @@ export function validateCreateApplicationForm(values: {
     errors.appliedDate = 'Applied date must be a valid YYYY-MM-DD date';
   }
 
+  validateJobContextFields(values, errors);
+
   if (!STATUS_SET.has(values.status)) {
     errors.status = 'Invalid status';
   }
@@ -79,6 +123,10 @@ export function validateEditApplicationForm(values: {
   role: string;
   source: string;
   appliedDate: string;
+  appliedAs: string;
+  jobUrl: string;
+  jobDescription: string;
+  claimedSkills: string;
 }): Record<string, string> {
   const errors: Record<string, string> = {};
 
@@ -103,6 +151,8 @@ export function validateEditApplicationForm(values: {
   if (!isValidIsoDate(values.appliedDate)) {
     errors.appliedDate = 'Applied date must be a valid YYYY-MM-DD date';
   }
+
+  validateJobContextFields(values, errors);
 
   return errors;
 }

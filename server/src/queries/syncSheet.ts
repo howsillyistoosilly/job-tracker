@@ -9,6 +9,10 @@ export interface SheetApplicationRow {
   role: string;
   source: string;
   appliedDate: string;
+  appliedAs: string;
+  jobUrl: string;
+  jobDescription: string;
+  claimedSkills: string;
   status: ApplicationStatus;
   nextFollowUp: string | null;
   notes: string;
@@ -197,6 +201,10 @@ export function gridToSheetRows(
       null,
     );
     const notes = getColumn(record, ['notes', 'note', 'round_notes', 'comments'])?.trim() ?? '';
+    const appliedAs = getColumn(record, ['applied_as', 'track', 'profile', 'resume_version'])?.trim() ?? '';
+    const jobUrl = getColumn(record, ['job_url', 'url', 'link', 'posting_url'])?.trim() ?? '';
+    const jobDescription = getColumn(record, ['job_description', 'job_desc', 'jd', 'description'])?.trim() ?? '';
+    const claimedSkills = getColumn(record, ['claimed_skills', 'skills', 'said_i_know', 'talking_points'])?.trim() ?? '';
 
     const explicitId = getColumn(record, ['external_id', 'id', 'row_id', 'key'])?.trim();
     const externalId =
@@ -214,6 +222,10 @@ export function gridToSheetRows(
       role: role.slice(0, 120),
       source: source.slice(0, 80),
       appliedDate,
+      appliedAs: appliedAs.slice(0, 160),
+      jobUrl: jobUrl.slice(0, 500),
+      jobDescription: jobDescription.slice(0, 20000),
+      claimedSkills: claimedSkills.slice(0, 8000),
       status,
       nextFollowUp,
       notes: notes.slice(0, 4000),
@@ -244,9 +256,14 @@ export async function syncSheetRowsForUser(
         role: string;
         source: string;
         applied_date: string;
+        applied_as: string;
+        job_url: string;
+        job_description: string;
+        claimed_skills: string;
       }>(
         `
-        SELECT id, company, role, source, applied_date
+        SELECT id, company, role, source, applied_date,
+               applied_as, job_url, job_description, claimed_skills
         FROM applications
         WHERE user_id = $1 AND external_source = $2 AND external_id = $3
         FOR UPDATE
@@ -258,9 +275,11 @@ export async function syncSheetRowsForUser(
         const inserted = await client.query<{ id: number }>(
           `
           INSERT INTO applications (
-            user_id, company, role, source, applied_date, external_source, external_id
+            user_id, company, role, source, applied_date,
+            applied_as, job_url, job_description, claimed_skills,
+            external_source, external_id
           )
-          VALUES ($1, $2, $3, $4, $5, $6, $7)
+          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
           RETURNING id
           `,
           [
@@ -269,6 +288,10 @@ export async function syncSheetRowsForUser(
             row.role,
             row.source,
             row.appliedDate,
+            row.appliedAs,
+            row.jobUrl,
+            row.jobDescription,
+            row.claimedSkills,
             externalSource,
             row.externalId,
           ],
@@ -292,16 +315,39 @@ export async function syncSheetRowsForUser(
         app.company !== row.company ||
         app.role !== row.role ||
         app.source !== row.source ||
-        app.applied_date !== row.appliedDate;
+        app.applied_date !== row.appliedDate ||
+        (row.appliedAs !== '' && app.applied_as !== row.appliedAs) ||
+        (row.jobUrl !== '' && app.job_url !== row.jobUrl) ||
+        (row.jobDescription !== '' && app.job_description !== row.jobDescription) ||
+        (row.claimedSkills !== '' && app.claimed_skills !== row.claimedSkills);
 
       if (metadataChanged) {
         await client.query(
           `
           UPDATE applications
-          SET company = $1, role = $2, source = $3, applied_date = $4, updated_at = NOW()
-          WHERE id = $5 AND user_id = $6
+          SET company = $1,
+              role = $2,
+              source = $3,
+              applied_date = $4,
+              applied_as = COALESCE(NULLIF($5, ''), applied_as),
+              job_url = COALESCE(NULLIF($6, ''), job_url),
+              job_description = COALESCE(NULLIF($7, ''), job_description),
+              claimed_skills = COALESCE(NULLIF($8, ''), claimed_skills),
+              updated_at = NOW()
+          WHERE id = $9 AND user_id = $10
           `,
-          [row.company, row.role, row.source, row.appliedDate, app.id, userId],
+          [
+            row.company,
+            row.role,
+            row.source,
+            row.appliedDate,
+            row.appliedAs,
+            row.jobUrl,
+            row.jobDescription,
+            row.claimedSkills,
+            app.id,
+            userId,
+          ],
         );
       }
 

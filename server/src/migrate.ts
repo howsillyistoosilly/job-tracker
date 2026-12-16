@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -6,11 +7,23 @@ import type pg from 'pg';
 import { createPool } from './db.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const DEFAULT_MIGRATIONS_DIR = path.resolve(__dirname, '../../migrations');
+
+function resolveMigrationsDir(): string {
+  const candidates = [
+    path.resolve(__dirname, '../migrations'),
+    path.resolve(__dirname, '../../migrations'),
+  ];
+  for (const candidate of candidates) {
+    if (existsSync(candidate)) {
+      return candidate;
+    }
+  }
+  return candidates[1];
+}
 
 export async function runMigrations(
   pool: pg.Pool,
-  migrationsDir = DEFAULT_MIGRATIONS_DIR,
+  migrationsDir = resolveMigrationsDir(),
 ): Promise<string[]> {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS schema_migrations (
